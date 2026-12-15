@@ -31,26 +31,34 @@ from ask_ai import Prompts
 from tui import (Action, App, Body, Col, DashScreen, ListScreen, Menu, Screen, Terminal, accent, ago_long, b, bad, confirm, chrome, fit, footer,
                  human_size, item, move_to_trash, muted, ok, open_path, plural, rule, short)
 
-VERSION = "2.1.0"
+VERSION = "2.1.1"
 REPO = "blanco16management-svg/wraith"
 OLD_HOME = Path.home() / ".config" / "forensic"  # where this program kept its things under its old name
 USAGE = """
-  wraith                      open the menu
-  wraith scan                 scan this PC and save everything in one file
-  wraith scan --quick         only the last 7 days
-  wraith open FILE            read a scan (.wraith file)
-  wraith run NAME             run one of your saved commands here
-  wraith commands             your saved commands
-  wraith docker               manage Docker
-  wraith toolbox              lock files, ports, programs, disk, network, servers
-  wraith lock FILE            lock a file or folder with a password
-  wraith unlock FILE          open a locked file (.wlock)
+  Just type  wraith  and pick what you want with the arrows and enter.
 
-  wraith scan FOLDER          scan a drive, folder or copied file
-  wraith TOOL FILE            run one tool, like: wraith history ~/Downloads/History
-  wraith tools                list the tools
-  wraith update               get the newest version
-  wraith uninstall            take WRAITH off this computer
+  Shortcuts, typed exactly like this:
+
+  wraith lock        lock a file or folder: pick it from a list
+  wraith unlock      open something you locked
+  wraith scan        scan this PC
+  wraith toolbox     ports, programs, disk, network, servers
+  wraith commands    your saved commands
+  wraith docker      manage Docker
+  wraith update      get the newest version
+  wraith uninstall   take WRAITH off this computer
+
+  wraith help more   everything else
+"""
+MORE = """
+  wraith scan --quick             only the last 7 days
+  wraith scan "D:\\"              a drive, folder or copied file
+  wraith open "my scan.wraith"    read a scan
+  wraith run backup               run the saved command called backup here
+  wraith lock "photo.jpg"         lock this one straight away
+  wraith unlock "photo.jpg.wlock"
+  wraith history "History"        one tool on one file
+  wraith tools                    the names of those tools
 """
 
 
@@ -397,12 +405,14 @@ def run_saved(word):
 def main(argv):
     argv, stats = list(argv), os.environ.pop("WRAITH_STATS", "")
     here = "--here" in argv or bool(os.environ.get("WRAITH_HERE"))
-    for a in [a for a in argv if a == "--here" or a.startswith("--stats=")]:
+    for a in [a for a in argv if a == "--here" or a.startswith(("--stats=", "--at="))]:
         argv.remove(a)
+        if a.startswith("--at=") and os.path.isdir(a[5:]):  # the folder it was started from: a new window begins somewhere else
+            os.chdir(a[5:])
         stats = a[8:] if a.startswith("--stats=") else stats
     first = argv[0] if argv else ""
     if first in ("-h", "--help", "help"):
-        return print(USAGE) or 0
+        return print(MORE if "more" in argv else USAGE) or 0
     if first in ("-v", "--version", "version"):
         return print(VERSION) or 0
     if first in ("tools", "list"):
@@ -425,14 +435,14 @@ def main(argv):
     locking = words[0] if words and words[0] in ("lock", "unlock") else "unlock" if len(words) == 1 and words[0].lower().endswith(".wlock") else ""
     if locking:
         rest = [a for a in words if a != locking]
-        if len(rest) > 1 or rest and not os.path.exists(os.path.expanduser(rest[0])):
-            print("  Give one file or folder that's there." if len(rest) > 1 else f"  “{rest[0]}” isn't there.")
-            return 1
         import vault
-        start, words = os.path.abspath(os.path.expanduser(rest[0])) if rest else "", [locking]
+        there = len(rest) == 1 and os.path.exists(os.path.expanduser(rest[0]))
+        start, words = os.path.abspath(os.path.expanduser(rest[0])) if there else "", [locking]
     screens = {"lock": lambda app: vault.start_lock(app, start), "unlock": lambda app: vault.start_unlock(app, start), "commands": CommandsScreen, "docker": DockerScreen, "prompts": Prompts, "toolbox": toolbox}
     paths = [os.path.expanduser(a) for a in words if os.path.exists(os.path.expanduser(a))]
     words = [a for a in words if not os.path.exists(os.path.expanduser(a))]
+    if locking:
+        paths, words = [], [locking]
     show = screens.get(words[0]) if len(words) == 1 and not paths else None
     tool = None if show else find_tool(words[0]) if words else None
     if not show and words and (not tool or len(words) > 1):
@@ -446,7 +456,7 @@ def main(argv):
     app = App()
     app.handed_over, after = False, []
     app.later_exit = after.append
-    if system.WINDOWS and not here and not app.state.get("same_window") and not os.environ.get("WRAITH_QUIET") and system.own_window(argv + ([f"--stats={stats}"] if stats else [])):
+    if system.WINDOWS and not here and not app.state.get("same_window") and not os.environ.get("WRAITH_QUIET") and system.own_window([f"--at={os.getcwd()}", *argv] + ([f"--stats={stats}"] if stats else [])):
         return 0
     app.status_bar = StatusBar(app)
     if locking:

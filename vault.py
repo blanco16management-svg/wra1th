@@ -18,6 +18,7 @@ import shutil
 import stat
 import struct
 import tarfile
+import time
 import unicodedata
 from pathlib import Path
 
@@ -26,7 +27,7 @@ import tui
 from readers.common import Problem
 from scanning import Work
 from system import WINDOWS
-from tui import Action, ActionScreen, Col, Flow, ListScreen, MenuScreen, Step, ask, b, human_size, item, muted, plural, short
+from tui import Action, ActionScreen, Col, Flow, ListScreen, MenuScreen, Step, accent, b, human_size, item, muted, plural, short
 
 EXT, MAGIC, ROUNDS = ".wlock", b"WRAITHLOCK1\n", 600_000
 HEAD, SEAL, CHUNK = 48, 32, 1 << 20
@@ -455,12 +456,97 @@ def cant_lock(text):
     return f"{why}. Pick something inside it instead" if why else None
 
 
-def pick(app, title, prompt, go, check, start=""):
-    path = X.one_path(start)
-    if start and not check(start):
-        go(app, path)
-    else:
-        app.push(ask(app, title, prompt, lambda v: go(app, X.one_path(v)), placeholder="~/Documents/private", default=start, crumbs=CRUMBS, note="Drag it here, or type where it is.", validate=lambda v, _: check(v)))
+def places():
+    """Where people keep their files: (name, folder)."""
+    home, here = Path.home(), os.getcwd()
+    out = [("This folder", here)] if here not in (str(home), os.path.abspath(os.sep)) and not os.path.abspath(here).lower().startswith(os.environ.get("SystemRoot", "\0").lower()) else []
+    for name in ("Downloads", "Desktop", "Documents", "Pictures", "Music", "Videos", "Movies"):
+        out += [(name if base == home else f"{name} in OneDrive", str(base / name)) for base in (home, home / "OneDrive") if (base / name).is_dir()]
+    out.append(("Home", str(home)))
+    if WINDOWS:
+        bits = ctypes.windll.kernel32.GetLogicalDrives()
+        out += [(f"Drive {x}:", f"{x}:\\") for k, x in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ") if bits >> k & 1]
+    elif os.path.isdir("/Volumes"):
+        out += [(f"Drive {e.name}", e.path) for e in os.scandir("/Volumes") if not e.is_symlink()]
+    seen = set()
+    return [(n, f) for n, f in out if not (f in seen or seen.add(f))]
+
+
+def ago(t):
+    n = time.time() - t
+    return "just now" if n < 90 else f"{n / 60:.0f} min ago" if n < 5400 else f"{n / 3600:.0f} h ago" if n < 129600 else f"{n / 86400:.0f} days ago" if n < 5184000 else time.strftime("%Y-%m-%d", time.localtime(t))
+
+
+class Browse(ListScreen):
+    """Your files, newest first. Pick one with the arrows and enter. Without a folder it shows the usual places."""
+
+    def __init__(self, app, word, then, check, folder="", locked=False, whole=""):
+        self.word, self.then, self.check, self.folder, self.locked, self.whole = word, then, check, folder, locked, whole
+        super().__init__(app, CRUMBS + [word] + ([X.show(os.path.basename(folder.rstrip(os.sep)) or folder)] if folder else []), [
+            Col("NAME", lambda r: accent(r["name"]) if r["kind"] == "do" else (accent("▸ ") if r["kind"] == "dir" else "  ") + X.show(r["name"])),
+            Col("SIZE" if folder else "", lambda r: muted(human_size(r["size"])) if r["kind"] == "file" else "", 9, ">"), Col("CHANGED" if folder else "", lambda r: muted(r["when"]), 14 if folder else 44)],
+            self.get, ident=lambda r: (r["kind"], r["path"]), on_open=self.pick, loading="Looking…", empty="There's nothing you can pick here.",
+            summary=lambda _: [muted(X.show(short(folder))) if folder else muted("Where is it?")], hints=[("enter", "open the folder or pick the file")] if folder else None)
+
+    def get(self):
+        row = lambda kind, name, path, size=0, when="": {"kind": kind, "name": name, "path": path, "size": size, "when": when}
+        if not self.folder:
+            known = [p for p in self.app.state.get("locked", []) if os.path.isfile(p)] if self.locked else []
+            return [row("file", os.path.basename(p), p, os.path.getsize(p), "locked here  " + X.show(short(os.path.dirname(p)))) for p in known] + [row("dir", n, f, when=X.show(short(f))) for n, f in places()]
+        rows = []
+        try:
+            with os.scandir(self.folder) as entries:
+                for e in entries:
+                    try:
+                        st = e.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if e.name.startswith(".") or stat.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & 0x6 or e.name.lower() in ("desktop.ini", "thumbs.db"):  # hidden things
+                        continue
+                    kind = "dir" if stat.S_ISDIR(st.st_mode) else "file"
+                    if kind == "dir" or stat.S_ISREG(st.st_mode) and e.name.lower().endswith(EXT) == self.locked or self.whole == "any" and kind == "file":
+                        rows.append((-st.st_mtime, row(kind, e.name, e.path, st.st_size, ago(st.st_mtime))))
+        except PermissionError:
+            raise RuntimeError("The computer won't let WRAITH read this folder")
+        except OSError:
+            raise RuntimeError("This folder isn't there any more")
+        rows = [r for _, r in sorted(rows, key=lambda x: (self.locked and x[1]["kind"] == "dir", x[0], x[1]["name"]))]
+        if self.whole and rows and not self.check(self.folder):
+            rows.insert(0, row("do", f"{self.word} THIS WHOLE FOLDER" if self.whole != "any" else "ANYTHING IN THIS FOLDER", self.folder))
+        if rows and self.sel_id is None and not self.q:  # start on the newest file, not on the whole folder
+            self.sel_id = next((self.ident(r) for r in rows if r["kind"] == "file"), None)
+        up = os.path.dirname(self.folder.rstrip(os.sep))
+        return rows + [row("do", "SOMEWHERE ELSE", "", when="")] if up else rows
+
+    def pick(self, r):
+        if r["kind"] == "dir" or r["kind"] == "do" and not r["path"]:
+            if r["kind"] == "dir" and r["path"].lower().endswith(".app") and self.whole:
+                return self.go(r["path"])
+            self.app.push(Browse(self.app, self.word, self.then, self.check, r["path"], self.locked, self.whole))
+        else:
+            self.go(r["path"])
+
+    def go(self, path):
+        why = self.check(path)
+        if why:
+            self.app.toast(why, "info")
+        else:
+            self.then(self.app, path)
+
+    def on_show(self):
+        self.reload()
+
+    def dropped(self, text):
+        self.go(X.one_path(text))
+
+
+def pick(app, word, go, check, start="", locked=False, whole=""):
+    if start and not check(X.one_path(start)):
+        return go(app, X.one_path(start))
+    if start:
+        app.toast(check(start), "info")
+    first = places()[0]
+    app.push(Browse(app, word, go, check, first[1] if first[0] == "This folder" and not locked else "", locked, whole))
 
 
 def done_screen(app, card, path, more=()):
@@ -485,6 +571,7 @@ def ask_lock(app, path):
 
         def end(r):
             out, n, size, words = r
+            app.state.set("locked", [str(out)] + [p for p in app.state.get("locked", []) if p != str(out)][:19])  # so UNLOCK can show it
             done_screen(app, [b("Locked") + muted(f"   {plural(n, 'file')}, {human_size(size)}"), muted(X.show(short(out))), "", "It was opened again and every file in it compared.", words + "."], out,
                         [Action("", "COPY THE PASSWORD", lambda _: X.copy(app, made), "the one WRAITH made")] if a["how"] == "make" else [])
         app.push(Work(app, CRUMBS, f"LOCKING  {X.show(path.name)}", work, end))
@@ -512,15 +599,15 @@ def ask_unlock(app, path):
 
 
 def start_lock(app, start=""):
-    pick(app, "Lock", "Which file or folder?", ask_lock, cant_lock, start)
+    pick(app, "LOCK", ask_lock, cant_lock, start, whole="yes")
 
 
 def start_unlock(app, start=""):
-    pick(app, "Unlock", "Which locked file?", ask_unlock, lambda v: exists(v) or (None if os.path.isfile(X.one_path(v)) else "That's a folder. Pick a .wlock file"), start)
+    pick(app, "UNLOCK", ask_unlock, lambda v: exists(v) or (None if os.path.isfile(X.one_path(v)) else "That's a folder. Pick a .wlock file"), start, locked=True)
 
 
 def start_using(app, start=""):
-    pick(app, "Who has it open", "Which file or folder?", lambda app, p: app.push(Using(app, p)), exists, start)
+    pick(app, "WHO HAS IT OPEN", lambda app, p: app.push(Using(app, p)), exists, start, whole="any")
 
 
 def drop(app, text):
@@ -529,7 +616,7 @@ def drop(app, text):
 
 class LockScreen(MenuScreen):
     def __init__(self, app):
-        rows = [("lock", "LOCK", "a file or folder, with a password", lambda: start_lock(app)), ("unlock", "UNLOCK", f"a {EXT} file", lambda: start_unlock(app)),
+        rows = [("lock", "LOCK", "pick a file or folder, then choose a password", lambda: start_lock(app)), ("unlock", "UNLOCK", "open something you locked before", lambda: start_unlock(app)),
                 ("using", "WHO HAS IT OPEN", "when a file can't be moved or deleted", lambda: start_using(app))]
         super().__init__(app, CRUMBS, [item(k, "", name, hint, go=go) for k, name, hint, go in rows], lambda it: it["go"](), question="")
 

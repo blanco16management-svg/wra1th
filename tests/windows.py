@@ -47,6 +47,19 @@ if shutil.which("wt"):  # WRAITH opens in its own window, with its own profile
     said = out.read_text().strip() if out.exists() else "it never ran"
     print("opened with profile", said)
     assert said.lower() == system.PROFILE_ID.lower(), said
+    started, was = Path(os.environ["WRAITH_HOME"]) / "Mapp; med å", os.getcwd()  # it remembers the folder it was started from
+    started.mkdir()
+    os.chdir(started)
+    Store().put({"name": "where", "cmd": f'cd > "{out}2"'})
+    assert system.own_window([f"--at={started}", "run", "where"])
+    os.chdir(was)
+    end = time.time() + 40
+    while not Path(f"{out}2").exists() and time.time() < end:
+        time.sleep(0.5)
+    time.sleep(1)
+    said = Path(f"{out}2").read_bytes() if Path(f"{out}2").exists() else b"it never ran"
+    print("started in", said)
+    assert b"Mapp; med" in said, said
     system.remove_profile()
 for shell, cmd in (("cmd", 'echo hello> "{}"'), ("powershell", "Set-Content -LiteralPath '{}' -Value hello")):  # a saved command really runs in its own window
     out = Path(os.environ["WRAITH_HOME"]) / f"{shell} out.txt"

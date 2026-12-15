@@ -290,7 +290,7 @@ def own_window(args):
             (ONCE / "profile").touch()  # so it's removed again
         time.sleep(1.2)  # a Windows Terminal that's open already needs a moment to notice it
     try:
-        subprocess.Popen([wt, "-w", "new", "new-tab", *(["-p", "WRAITH"] if has_profile() else []), "--title", "WRAITH", *command(["--here", *args])], close_fds=True)
+        subprocess.Popen([wt, "-w", "new", "new-tab", *(["-p", "WRAITH"] if has_profile() else []), "--title", "WRAITH", *(x.replace(";", "\\;") for x in command(["--here", *args]))], close_fds=True)  # a ; would start a second tab
         return True
     except OSError:
         return False
