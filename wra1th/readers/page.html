@@ -354,7 +354,7 @@ D.findings.forEach((f, n) => f.events.forEach(i => E[i] && E[i].notes.push(n)));
 const hay = e => e.hay ||= [e.title, e.sub, e.group, e.url, D.kinds[e.k].label, e.body, ...e.f.filter((_, i) => i % 2)].join("\n").toLowerCase();
 const isScan = D.tool === "scan", timed = E.some(e => e.t !== null), keyOf = e => D.kinds[e.k].key, isDim = e => D.kinds[e.k].dim && !e.notes.length;
 const AREAS = (isScan ? [["programs", "Programs", "app", ["program", "typed"]], ["web", "Websites", "link", ["web"]], ["searches", "Searches", "search", ["search"]], ["downloads", "Downloads", "download", ["download"]], ["files", "Opened files", "file", ["file"]],
-  ["usb", "USB devices", "usb", ["usb"]], ["start", "Starts by itself", "reload", ["start"]], ["security", "Sign-ins and alerts", "lock", ["login", "alert"]], ["changes", "Changes to the PC", "gear", ["change", "power"]], ["deleted", "Deleted", "trash", ["deleted"]], ["net", "Network", "wifi", ["net"]], ["photos", "Photos", "photo", ["photo"]]]
+  ["usb", "USB devices", "usb", ["usb"]], ["start", "Starts by itself", "reload", ["start"]], ["security", "Sign-ins and alerts", "lock", ["login", "alert"]], ["changes", "Changes to the PC", "gear", ["change", "power"]], ["deleted", "Deleted", "trash", ["deleted"]], ["net", "Network", "wifi", ["net"]], ["photos", "Photos", "photo", ["photo"]], ["records", "Records", "db", ["record"]]]
   : D.kinds.filter(k => !k.dim).map(k => [k.key, k.label, k.icon, [k.key]])).map(([id, label, ic, kinds]) => ({id, label, icon: ic, kinds: new Set(kinds), n: 0}));
 for (const e of E) { const a = AREAS.find(a => a.kinds.has(keyOf(e))); if (a) a.n++; }
 const quiet = E.filter(isDim).length;

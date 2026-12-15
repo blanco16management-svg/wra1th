@@ -9,7 +9,7 @@ from collections import defaultdict
 
 LEVELS = ("high", "medium", "low")
 LOOKED = {"web", "search", "typed_address", "link", "form", "bookmark"}  # kinds that only show interest, not use
-PROOF = (("start", "Set to start by itself"), ("ran", "Was started"), ("typed", "Was typed as a command"), ("opened", "Was opened"), ("got", "Was downloaded"), ("there", "Was on the PC"), ("looked", "Only looked at online"), ("log", "Seen in Windows' own records"))
+PROOF = (("start", "Set to start by itself"), ("ran", "Was started"), ("typed", "Was typed as a command"), ("opened", "Was opened"), ("got", "Was downloaded"), ("there", "Was on the PC"), ("looked", "Only looked at online"), ("log", "Seen in Windows' own records"), ("noted", "Named in a saved list"))
 OWN_LINE = re.compile(r"^\s*(?:\$env:WRA1TH_MODE ?= ?'once'; ?)?irm (?:https://)?(?:raw\.githubusercontent\.com/blanco16management-svg/wra[i1]th/main/install\.ps1|blanco16management-svg\.github\.io/wra1th/?) ?\| ?iex\s*$")  # how this tool itself gets started
 
 
@@ -89,6 +89,7 @@ NOTES = {
     "Port 4444": ("high", "Some ordinary programs use this port too.", "Which program opened it?"),
     "Deleted tools": ("medium", "Cleaning up old downloads.", "When was it deleted, and what happened just before?"),
     "Downloads kept after a warning": ("medium", "Browsers also warn about unusual but harmless programs.", "Was it started?"),
+    "Alerts in a saved list": ("medium", "Tools like these also mark harmless things.", "Which rule was it, and what happened around it?"),
     "Large uploads": ("medium", "Backups and video uploads.", "Where did it go?"),
     "Port scan": ("medium", "Some programs search the network for printers and TVs.", "Which computer did it?"),
     "Passwords sent without encryption": ("medium", "Old devices at home still work like this.", "Change the password."),
@@ -121,7 +122,7 @@ def views(data):
         key = kind["key"]
         title, sub = e[2] or "", e[3] or ""
         what = {"web": "looked", "search": "looked", "typed": "typed", "link": "looked", "form": "looked", "bookmark": "looked", "download": "got", "program": "ran", "run": "ran", "counted": "ran", "used": "ran", "file": "opened", "folder": "opened", "start": "start", "auto": "start",
-                "service": "start", "task": "start", "place": "start", "command": "typed", "alert": "log", "login": "log", "change": "log", "script": "ran", "found": "log", "skip": "log", "off": "log"}.get(key, "there")
+                "service": "start", "task": "start", "place": "start", "command": "typed", "alert": "log", "login": "log", "change": "log", "script": "ran", "found": "log", "skip": "log", "off": "log", "activity": "looked", "record": "noted", "event": "noted"}.get(key, "there")
         if data["tool"] == "browsers" and key == "typed":
             what = "looked"
         if what == "there" and (fields.get("Kind", "").startswith("Signed") or where.get(e[10]) == "Browser history"):

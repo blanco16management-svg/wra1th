@@ -13,9 +13,9 @@ EXPLAIN = {
     "careful": "Clocks can disagree, and some traces only show the last time something happened. Connections between tools are matched on names, so check them before drawing conclusions.",
 }
 KINDS = [("web", "Web page", "link", "c"), ("search", "Searched", "search", "c"), ("download", "Downloaded", "download", "c"), ("program", "Program started", "app", "a"), ("file", "Opened a file", "file", "a"), ("usb", "USB device", "usb", "b"), ("login", "Signed in or out", "login", ""),
-         ("alert", "Security event", "alert", "b"), ("change", "Account or system change", "gear", ""), ("power", "PC on or off", "power", ""), ("start", "Starts by itself", "reload", ""), ("typed", "Typed a command", "text", "a"), ("deleted", "Deleted", "trash", "b"), ("photo", "Picture taken", "photo", ""), ("net", "Network", "wifi", ""), ("other", "Background detail", "clock", "", True)]
+         ("alert", "Security event", "alert", "b"), ("change", "Account or system change", "gear", ""), ("power", "PC on or off", "power", ""), ("start", "Starts by itself", "reload", ""), ("typed", "Typed a command", "text", "a"), ("deleted", "Deleted", "trash", "b"), ("photo", "Picture taken", "photo", ""), ("net", "Network", "wifi", ""), ("record", "Record", "db", ""), ("other", "Background detail", "clock", "", True)]
 WHERE = {
-    "browsers": {"search": "search", "typed": "web", "download": "download", "link": "web", "form": "web", "bookmark": "web"},
+    "browsers": {"search": "search", "typed": "web", "download": "download", "link": "web", "form": "web", "bookmark": "web", "activity": "web"},
     "programs": {"run": "program", "counted": "program", "used": "program"},
     "opened": {"file": "file", "folder": "file", "typed": "file", "search": "search"},
     "usb": {"first": "usb", "last": "usb", "out": "usb"},
@@ -29,6 +29,7 @@ WHERE = {
     "deleted": {"journal": "deleted", "whole": "deleted", "partly": "deleted", "name": "deleted", "folder": "deleted"},
     "records": {"deleted": "deleted", "changed": "other", "unknown": "deleted"},
     "photos": {"place": "photo", "camera": "photo", "plain": "other"},
+    "json": {"record": "record", "event": "record", "run": "program", "file": "file", "link": "web", "download": "download", "login": "login", "fail": "alert", "alert": "alert", "change": "change", "power": "power"},
     "memory": {"start": "program", "hidden": "alert", "end": "other", "net": "net", "typed": "program", "code": "alert"},
     "network": {"web": "web", "secure": "net", "login": "alert", "file": "download", "dns": "other", "talk": "net", "device": "other"},
 }
@@ -141,11 +142,11 @@ def connections(got):
     ev = lambda tool, *kinds: [e for e in got[tool].events if not kinds or got[tool].kinds[e["k"]]["key"] in kinds] if tool in got else []
     plain = lambda name: re.sub(r"\s*\(\d+\)(?=\.\w+$)", "", win_name(name).lower())
     fetched = defaultdict(list)
-    for e in ev("browsers", "download") + ev("network", "file"):
+    for e in ev("browsers", "download") + ev("json", "download") + ev("network", "file"):
         if re.search(r"\.(exe|msi|scr|bat|cmd|ps1|js|vbs|jar|hta|com)$", e["title"], re.I):
             fetched[plain(e["title"])].append(e)
     pairs = []
-    for p in ev("programs", "run", "counted") + ev("memory", "start", "hidden"):
+    for p in ev("programs", "run", "counted") + ev("json", "run") + ev("memory", "start", "hidden"):
         for d in fetched.get(plain(p["title"]), []):
             if p["t"] is None or d["t"] is None or p["t"] >= d["t"]:
                 pairs += [d, p]
