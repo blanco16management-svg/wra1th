@@ -71,7 +71,10 @@ assert code == 0 and "20 of 60" in text and "Sida å ä ö 3 " in text and "Sida
 assert "7 of 60" in run("history", "History", "--days", "7")[1]
 assert run("history", "History", "nothing like this")[0] == 1
 assert "visit_time" in run("history", "History", "--last", "1", "--full")[1]
-assert "wra1th history" in run("History")[1] and "wra1th records" in run("History")[1]
+(box / "usb").write_text("a file with the name of a command")
+assert run("usb")[1] != run("./usb")[1] and "usb" in run("./usb")[1], "the command wins"
+(box / "usb").unlink()
+assert "wra1th history" in run("./History")[1] and "wra1th records" in run("./History")[1]
 
 # ── what's wrong is said in words, with the right command next to it ──
 for argv, words in ((["histroy"], "history"), (["gone.json"], "isn't there"), (["history", "C:\\gone\\History"], "isn't there"), (["stop", "no-such-program-1"], "isn't running"), (["run", "x"], "no saved command"), (["ssh", "x"], "no server"),

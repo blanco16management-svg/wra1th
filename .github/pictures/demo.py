@@ -90,7 +90,7 @@ def found():
         ran.add(at(days, clock), "run", name, folder, folder, side, fields=[("Program", folder + "\\" + name)])
 
     usb = result("usb", "USB devices", [("first", "First plugged in", "usb", "a"), ("last", "Last plugged in", "usb", "c"), ("out", "Last removed", "logout", "b")])
-    for days, clock, kind in ((40, "12:10", "first"), (0, "16:08", "last"), (0, "16:31", "out")):
+    for days, clock, kind in ((28, "12:10", "first"), (0, "16:08", "last"), (0, "16:31", "out")):
         usb.add(at(days, clock), kind, "Kingston DataTraveler 3.0", "E: BACKUP", "Kingston DataTraveler 3.0", fields=[("Name of the drive", "BACKUP"), ("Drive letter", "E:")])
 
     files = result("opened", "Files opened", [("file", "Opened a file", "file", "a"), ("folder", "Opened a folder", "folder", "c")])
@@ -99,22 +99,23 @@ def found():
 
     start = result("startup", "Starts by itself", [("service", "Service", "gear", "a"), ("task", "Scheduled task", "clock", "b"), ("folder", "In a Startup folder", "folder", "c")])
     bad = start.add(at(3, "21:16"), "task", "Ultra Update", HOME + "AppData\\Roaming\\UltraShaders\\svchost32.exe", "Scheduled tasks", fields=[("Starts", HOME + "AppData\\Roaming\\UltraShaders\\svchost32.exe"), ("When", "Every time Mila signs in")])
-    start.add(at(300, "10:00"), "service", "Spooler", "C:\\Windows\\System32\\spoolsv.exe", "Services")
+    start.add(at(31, "10:00"), "service", "Spooler", "C:\\Windows\\System32\\spoolsv.exe", "Services")
     start.note("Starts from an unusual place", "One thing starts by itself from a personal folder.", [bad])
 
     virus = result("antivirus", "Antivirus history", [("found", "Found a threat", "alert", "b")])
     virus.add(at(2, "17:34"), "found", "Trojan:Win32/Demo.A", HOME + "Downloads\\UltraShaders-Setup.exe", "Windows Defender", "Removed", fields=[("Threat", "Trojan:Win32/Demo.A"), ("File", HOME + "Downloads\\UltraShaders-Setup.exe"), ("What Defender did", "Removed")])
 
     logs = result("logins", "Logins and events", [("login", "Signed in", "user", "a"), ("power", "PC on or off", "power", ""), ("fail", "Failed login", "alert", "b")])
-    for days in range(6, -1, -1):
-        logs.add(at(days, "15:35"), "power", "The PC was started")
-        logs.add(at(days, "15:36"), "login", "Mila", "At the keyboard", "Mila")
+    for days in range(30, -1, -1):
+        for hour in ("08", "15", "19")[:1 + (days * 5 + 2) % 3]:
+            logs.add(at(days, hour + ":35"), "power", "The PC was started")
+            logs.add(at(days, hour + ":36"), "login", "Mila", "At the keyboard", "Mila")
 
     binned = result("recycle", "Recycle Bin", [("there", "Deleted, still in the bin", "trash", "a")])
     binned.add(at(2, "17:41"), "there", "UltraShaders-Setup.exe", HOME + "Downloads", HOME + "Downloads", "4.2 MB")
 
     about = result("overview", "About this PC", [("system", "About the PC", "gear", "")])
-    about.add(at(300, "10:00"), "system", "Windows was installed", "Windows 11 Home")
+    about.add(at(31, "10:00"), "system", "Windows was installed", "Windows 11 Home")
     for label, value in (("Computer name", "MILA-PC"), ("Windows", "Windows 11 Home, 25H2"), ("Time zone", "Europe/Stockholm"), ("Accounts", "Mila")):
         about.fact(label, value)
     return {r.tool: r for r in (web, ran, usb, files, start, virus, logs, binned, about)}

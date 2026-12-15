@@ -1016,7 +1016,7 @@ def main(argv):
         if first in DO:
             return DO[first](words, o)
         tool = find_tool(first)
-        if tool and not (there and not words and tool != first):
+        if tool and (first in names() or not (there and not words)):  # a command wins over a file with the same name: Windows sees no difference between history and History
             return look(tool, words, o)
         if there or re.search(r"[\\/]", argv[0]):
             return open_one([argv[0], *words], o)

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "wra1th"
 dynamic = ["version"]
 description = "See what happened on a Windows PC, and keep the things you do every day one command away."
-readme = ".github/README.md"
+readme = "README.md"
 requires-python = ">=3.9"
 classifiers = [
     "Environment :: Console",

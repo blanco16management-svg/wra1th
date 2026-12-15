@@ -93,7 +93,8 @@ def record(out):
     box = home / "Downloads"
     box.mkdir(parents=True, exist_ok=True)
     demo.scan(box / "MILA-PC.wra1th")
-    demo.history(box / "History")
+    if not WINDOWS:
+        demo.history(box / "History")
     (box / "invoice.pdf.exe").write_bytes((Path(os.environ["SystemRoot"], "System32", "where.exe") if WINDOWS else Path("/bin/ls")).read_bytes()[:40000])
     run = box / "start.py"  # the name of the computer is invented too
     run.write_text(f"import platform, runpy, sys\nplatform.node = lambda: 'MILA-PC'\nsys.argv[0] = {str(MAIN)!r}\nsys.path.insert(0, {str(MAIN.parent)!r})\nrunpy.run_path({str(MAIN)!r}, run_name='__main__')\n", encoding="utf-8")
@@ -124,11 +125,10 @@ def record(out):
 
     start = "wra1th" if WINDOWS else "wra1th easy"
     shot("menu", 92, 15, start)
-    shot("tour", 112, 32, start, "1", "1", "" if WINDOWS else "History", "1", "shader", "0", "0")
+    shot("tour", 112, 32, start, "1", "1", "" if WINDOWS else "History", "1", "shader")
     shot("scan", 112, 22, "wra1th open MILA-PC.wra1th")
     shot("history", 112, 18, "wra1th history History shader" if not WINDOWS else "wra1th history shader")
     shot("check", 92, 15, "wra1th check invoice.pdf.exe")
-    shot("online", 92, 12, "wra1th online")
     shot("big", 112, 30, "wra1th menu", lambda w: w.wait(60, 5))
     web_page(box / "MILA-PC.wra1th", out)
 
@@ -168,7 +168,7 @@ def color(name, other):
 def shape(ch, x, y, c):
     """Blocks, lines and dots are drawn, so they always meet without gaps."""
     n, w, h = ord(ch), WIDE, LINE
-    box = lambda a, b, cw, ch_, o=1: f'<rect x="{x + a * w:.2f}" y="{y + b * h:.2f}" width="{cw * w + (0.4 if cw == 1 else 0):.2f}" height="{ch_ * h + (0.3 if ch_ == 1 else 0):.2f}" fill="{c}"' + (f' fill-opacity="{o}"' if o != 1 else "") + "/>"
+    box = lambda a, b, cw, ch_, o=1: f'<rect x="{x + a * w:.2f}" y="{y + b * h:.2f}" width="{cw * w + (0.4 if cw == 1 else 0):.2f}" height="{ch_ * h + (0.3 if ch_ == 1 else 0):.2f}" fill="{c}" shape-rendering="crispEdges"' + (f' fill-opacity="{o}"' if o != 1 else "") + "/>"
     if ch in "░▒▓":
         return box(0, 0, 1, 1, {"░": .25, "▒": .5, "▓": .75}[ch])
     if 0x2581 <= n <= 0x2588:
@@ -190,6 +190,25 @@ def shape(ch, x, y, c):
             return f'<path d="M{a[0]:.2f} {a[1]:.2f}Q{mx:.2f} {my:.2f} {b[0]:.2f} {b[1]:.2f}" fill="none" stroke="{c}" stroke-width="1.3"/>'
         return "".join(f'<path d="M{mx:.2f} {my:.2f}L{to[e][0]:.2f} {to[e][1]:.2f}" stroke="{c}" stroke-width="{2.4 if ch in "━┃" else 1.3}"/>' for e in ends)
     return None
+
+
+def logo(width, height, title, words, zoom=1.0):
+    """The burning letters from the program itself, as a header for the README and for links people share."""
+    sys.path.insert(0, str(MAIN.parent))
+    os.environ.update(WRA1TH_HOME=tempfile.mkdtemp(), COLORTERM="truecolor", TERM="xterm-256color")
+    import banner
+    import pyte
+    cols = banner.WIDTH + 2 * banner.LEFT + 1
+    screen = pyte.Screen(cols, banner.ROWS)
+    pyte.Stream(screen).feed("\r\n".join(banner.draw(cols, 3.0)))
+    left, top = (width - cols * WIDE * zoom) / 2, (height - (banner.ROWS * LINE * zoom + 92)) / 2
+    art = "".join(shape(screen.buffer[y][x].data, x * WIDE, y * LINE, color(screen.buffer[y][x].fg, INK)) or "" for y in range(banner.ROWS) for x in range(cols) if screen.buffer[y][x].data.strip())
+    glow = '<radialGradient id="g" cx="50%" cy="38%" r="62%"><stop offset="0" stop-color="#4a0d18"/><stop offset=".55" stop-color="#1c0a0f"/><stop offset="1" stop-color="#0e0b0d"/></radialGradient>'
+    below = top + banner.ROWS * LINE * zoom
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><defs>{glow}</defs><rect width="{width}" height="{height}" rx="14" fill="url(#g)"/>'
+            f'<g transform="translate({left:.1f} {top:.1f}) scale({zoom})">{art}</g>'
+            f'<g font-family="Helvetica Neue" text-anchor="middle"><text x="{width / 2}" y="{below + 42:.0f}" font-size="31" font-weight="bold" fill="#fff4f2">{escape(title)}</text>'
+            f'<text x="{width / 2}" y="{below + 76:.0f}" font-size="18" fill="#c9b4ba">{escape(words)}</text></g></svg>')
 
 
 def svg(screen, title, rows=None, cursor=False):
@@ -243,7 +262,12 @@ def draw(src, out):
     from PIL import Image
     src, out = Path(src), Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("menu", "scan", "history", "check", "online", "big"):
+    png(logo(1200, 372, "See what really happened on a PC.", "Websites, programs, USB sticks, logins and deleted files, all on one timeline"), out / "header.png")
+    png(logo(1280, 640, "See what really happened on a PC.", "One line in PowerShell. Nothing to set up, and the scan never leaves your computer.", 1.45), out / "share.png", 1)
+    for look in ("dark", "light"):
+        if (src / f"page-{look}.png").exists():
+            Image.open(src / f"page-{look}.png").convert("RGB").quantize(256, dither=Image.Dither.NONE).save(out / f"page-{look}.png", optimize=True)
+    for name in ("menu", "scan", "history", "check", "big"):
         if (src / f"{name}.json").exists():
             screen, _ = play(src / f"{name}.json")
             png(svg(screen, "PowerShell", used(screen)), out / f"{name}.png")
@@ -253,7 +277,7 @@ def draw(src, out):
         files = [Path(d) / f"{i}.png" for i in range(len(keep))]
         list(pool.map(lambda x: png(svg(x[0][1], "PowerShell", cursor=True), x[1], 1.5), zip(keep, files)))
         pics = [Image.open(f).convert("RGB") for f in files]
-    long = [min(2600, max(60, int((b[0] - a[0]) * 1000))) for a, b in zip(keep, keep[1:])] + [3000]
+    long = [min(3600, max(60, int((b[0] - a[0]) * 1000))) for a, b in zip(keep, keep[1:])] + [5000]
     colors = pics[len(pics) // 2].quantize(160)  # one palette for all, so nothing flickers
     pics = [p.quantize(palette=colors, dither=Image.Dither.NONE) for p in pics]
     pics[0].save(out / "tour.gif", save_all=True, append_images=pics[1:], duration=long, loop=0, optimize=True)
