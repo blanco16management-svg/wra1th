@@ -80,8 +80,12 @@ with tempfile.TemporaryDirectory() as d:
         links = False
     if not X.WINDOWS:
         os.chmod(root / "locked", 0)
-    scan = X.Scan(root)
+    scan, real = X.Scan(root), os.environ.get("SystemRoot")
+    if X.WINDOWS:  # files with several names are only looked for inside the Windows folder
+        os.environ["SystemRoot"] = str(root)
     scan.walk()
+    if X.WINDOWS:
+        os.environ["SystemRoot"] = real
     disk = lambda p: X.space(os.lstat(root / p))
     whole = disk("a/deep/big") + disk("b/small") + disk("top")
     assert scan.done and scan.sizes[str(root)] == [whole, 4 if links else 3], (scan.sizes, whole)
