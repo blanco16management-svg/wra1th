@@ -155,8 +155,9 @@ def add_profile(command):
     """A see-through profile of its own in Windows Terminal. The person's settings file isn't changed."""
     import json
     f = profile_file()
-    text = json.dumps({"profiles": [{"guid": PROFILE_ID, "name": "WRAITH", "commandline": command, "opacity": 72, "useAcrylic": True, "useAcrylicInTabRow": True, "startingDirectory": "%USERPROFILE%",
-                                     "background": "#0B0709", "foreground": "#EBE5E7", "cursorColor": "#FF3B4E", "selectionBackground": "#5A0F1C", "padding": "10", "scrollbarState": "hidden", "font": {"size": 11}}]}, indent=1)
+    old = sys.getwindowsversion().build < 22000  # Windows 10 can only do it as frosted glass, 11 is clear
+    text = json.dumps({"profiles": [{"guid": PROFILE_ID, "name": "WRAITH", "commandline": command, "opacity": 35, "useAcrylic": old, "useAcrylicInTabRow": True, "startingDirectory": "%USERPROFILE%",
+                                     "background": "#000000", "foreground": "#EBE5E7", "cursorColor": "#FF3B4E", "selectionBackground": "#5A0F1C", "padding": "10", "scrollbarState": "hidden", "font": {"size": 11}}]}, indent=1)
     try:
         if f.is_file() and f.read_text(encoding="utf-8") == text:
             return True

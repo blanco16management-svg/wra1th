@@ -6,7 +6,7 @@ import random
 import time
 
 import tui
-from tui import BG_OFF, FG_OFF, bg, fg, mix, rgb
+from tui import FG_OFF, fg, mix, rgb
 
 GLYPHS = {
     "W": ["111    111", "111    111", "111 11 111", "111 11 111", "1111111111", "1111111111", "1111  1111", "1111  1111", "111    111", "11      11"],
@@ -70,7 +70,7 @@ def draw(width, t=0.0, formed=1.0, sweep=None):
     stops = STOPS if tui.T.dark else LIGHT
     lines = []
     for row in range(ROWS):
-        out, f0, b0 = [" " * LEFT], None, None
+        out, f0 = [" " * LEFT], None
         for x in range(min(WIDTH + 3, width - LEFT - 1)):
             y = row * 2
             a, z = density(x, y, t, formed), density(x, y + 1, t, formed)
@@ -78,9 +78,9 @@ def draw(width, t=0.0, formed=1.0, sweep=None):
             if sweep is not None:  # a cold light passing over the letters
                 near = max(0.0, 1 - abs(x - sweep + y * 0.7) / 4)
                 col = [mix(q, ICE, near * 0.75) for q in col]
-            f = g = None
+            f = None
             if a > 0.82 and z > 0.82:
-                ch, f, g = "▀", col[0], col[1]
+                ch, f = "█", mix(col[0], col[1], 0.5)
             elif a > 0.82 and z < 0.3:
                 ch, f = "▀", col[0]
             elif z > 0.82 and a < 0.3:
@@ -89,14 +89,11 @@ def draw(width, t=0.0, formed=1.0, sweep=None):
                 m = (a + z) / 2
                 ch = "▓" if m > 0.62 else "▒" if m > 0.4 else "░" if m > 0.14 else " "
                 f = None if ch == " " else col[1]
-            if g != b0:
-                out.append(bg(g) if g is not None else BG_OFF)
-                b0 = g
             if f is not None and f != f0:
                 out.append(fg(f))
                 f0 = f
             out.append(ch)
-        lines.append("".join(out) + BG_OFF + FG_OFF)
+        lines.append("".join(out) + FG_OFF)
     return lines
 
 

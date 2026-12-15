@@ -288,7 +288,7 @@ def move_in():
 # ═══════════════════════════════════════ the bottom line ═══════════════════════════════════════
 
 class StatusBar:
-    """The line at the very bottom: what it's doing, which computer, which rights, free space, time. Only the first word has a colour behind it."""
+    """The line at the very bottom: what it's doing, which computer, which rights, free space, time. Nothing is painted behind it."""
 
     def __init__(self, app):
         self.app, self.name = app, system.computer()
@@ -316,7 +316,7 @@ class StatusBar:
             left.pop()
         a, z = "".join(f"  {x} " for x in left), "".join(f" {x} " for x in right)
         gap = " " * max(0, w - len(state) - len(a) - len(z) - 1)
-        return tui.bg(tui.rgb("c40d27")) + tui.fg((255, 255, 255)) + state + tui.BG_OFF + muted(a + gap + z), codes
+        return tui.b(tui.accent(state)) + muted(a + gap + z), codes
 
 
 # ═══════════════════════════════════════ start ═══════════════════════════════════════

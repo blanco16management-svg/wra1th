@@ -58,7 +58,7 @@
         while ($true) {
             for ($i = 0; $i -lt $rows.Count; $i++) {
                 $name = $rows[$i].Name.PadRight(14)
-                $line = if ($i -eq $at) { "  $e[48;2;90;15;28m $(Red ([char]0x25BA)) $e[1m$name$e[22m $($rows[$i].Hint) $e[49m" } else { "     $name $(Dim $rows[$i].Hint)" }
+                $line = if ($i -eq $at) { "   $(Red "$([char]0x25BA) $e[1m$name$e[22m") $($rows[$i].Hint)" } else { "     $name $(Dim $rows[$i].Hint)" }
                 [Console]::Write("$line$e[0m$e[K`r`n")
             }
             [Console]::Write("`r`n  $(Dim 'up/down  select     enter  start     q  quit')$e[K")

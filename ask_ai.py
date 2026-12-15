@@ -59,7 +59,7 @@ class CopyScreen(Screen):
         for k, (name, _) in pack.SIZES.items():
             chip = f" {name} "
             self.app.hit(body.top, x, x + len(chip), lambda k=k: self.set(k))
-            line += (tui.bg(T.sel) + b(chip) + tui.BG_OFF if k == now else muted(chip)) + " "
+            line += (b(tui.accent(f"[{name}]")) if k == now else muted(chip)) + " "
             x += len(chip) + 1
         body.add(line + faint("  tab changes it"))
         got = self.info.get(now)
