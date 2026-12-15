@@ -152,3 +152,14 @@ jobs:
           if ($LASTEXITCODE) { throw 'pip command' }
           wra1th uninstall
           if ($LASTEXITCODE) { throw 'pip uninstall' }
+      - name: The short line from the internet, and an update
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          $env:WRA1TH_MODE = 'update'
+          irm https://blanco16management-svg.github.io/wra1th | iex
+          if ($LASTEXITCODE) { throw 'install' }
+          & "$env:LOCALAPPDATA\Microsoft\WindowsApps\wra1th.cmd" update
+          if ($LASTEXITCODE) { throw 'update' }
+          & "$env:LOCALAPPDATA\Microsoft\WindowsApps\w1.cmd" --version
+          if ($LASTEXITCODE) { throw 'after the update' }

@@ -266,7 +266,8 @@ def draw(src, out):
     png(logo(1280, 640, "See what really happened on a PC.", "One line in PowerShell. Nothing to set up, and the scan never leaves your computer.", 1.45), out / "share.png", 1)
     for look in ("dark", "light"):
         if (src / f"page-{look}.png").exists():
-            Image.open(src / f"page-{look}.png").convert("RGB").quantize(256, dither=Image.Dither.NONE).save(out / f"page-{look}.png", optimize=True)
+            pic = Image.open(src / f"page-{look}.png").convert("RGB")
+            pic.crop((0, 0, pic.width, pic.width * 9 // 16)).quantize(256, dither=Image.Dither.NONE).save(out / f"page-{look}.png", optimize=True)
     for name in ("menu", "scan", "history", "check", "big"):
         if (src / f"{name}.json").exists():
             screen, _ = play(src / f"{name}.json")
@@ -280,6 +281,7 @@ def draw(src, out):
     long = [min(3600, max(60, int((b[0] - a[0]) * 1000))) for a, b in zip(keep, keep[1:])] + [5000]
     colors = pics[len(pics) // 2].quantize(160)  # one palette for all, so nothing flickers
     pics = [p.quantize(palette=colors, dither=Image.Dither.NONE) for p in pics]
+    pics, long = [pics[-1], *pics[:-1]], [long[-1], *long[:-1]]  # begins with the result, so it's never an empty window
     pics[0].save(out / "tour.gif", save_all=True, append_images=pics[1:], duration=long, loop=0, optimize=True)
     for f in sorted(out.iterdir()):
         print(f"{f.stat().st_size / 1024:6.0f} KB  {f.name}")

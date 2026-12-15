@@ -2,11 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/blanco16management-svg/wra1th/main/.github/pictures/header.png" width="100%" alt="WRA1TH. See what really happened on a PC.">
 
-[![Tests](https://github.com/blanco16management-svg/wra1th/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/blanco16management-svg/wra1th/actions/workflows/test.yml)
-![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-d40f2b)
-![macOS](https://img.shields.io/badge/macOS-supported-6e0a18)
-![Python 3.9 or newer](https://img.shields.io/badge/Python-3.9%2B-3a2d33)
-![No dependencies](https://img.shields.io/badge/dependencies-none-3a2d33)
+[![Tests](https://github.com/blanco16management-svg/wra1th/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/blanco16management-svg/wra1th/actions/workflows/test.yml) ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-d40f2b) ![macOS](https://img.shields.io/badge/macOS-supported-6e0a18) ![Python 3.9 or newer](https://img.shields.io/badge/Python-3.9%2B-3a2d33) ![No dependencies](https://img.shields.io/badge/dependencies-none-3a2d33)
 
 **One line in PowerShell. Pick a number. See what happened on the PC.**
 
@@ -78,12 +74,12 @@ What it really is, who signed it, and whether the name is trying to fool you.
 
 ### 🧰 Does the everyday things too
 
-| | |
+| You want to | WRA1TH helps you |
 |---|---|
-| **Fix the PC** | See what slows it down, what fills the disk, which program uses a port, and where the internet connection breaks. |
-| **Lock files** | Seal a file or folder with a password (AES-256). It opens the result and compares every file before it touches the original. |
-| **Copy for AI** | Picks what matters from a scan, sized for ChatGPT or Claude, with ready questions. |
-| **Save your own** | Commands you use often, your SSH servers, and Docker. |
+| **Fix the PC** | see what slows it down, what fills the disk, which program uses a port, and where the internet connection breaks. |
+| **Lock files** | seal a file or folder with a password (AES-256). It opens the result and compares every file before it touches the original. |
+| **Ask an AI** | copy what matters from a scan, sized for ChatGPT or Claude, with ready questions. |
+| **Save your own** | keep commands you use often and your SSH servers, and look after Docker. |
 
 <details>
 <summary><b>All 20 tools for looking at a PC</b></summary>

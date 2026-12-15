@@ -3,6 +3,7 @@ name: pictures
 on:
   workflow_dispatch:
   push:
+    branches-ignore: [main]
     paths: [.github/pictures/*.py, .github/workflows/pictures.yml]
 permissions:
   contents: read
