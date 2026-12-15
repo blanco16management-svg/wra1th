@@ -102,7 +102,7 @@ jobs:
         shell: cmd
         run: |
           python -m pip install -q pywinpty pyte
-          python -X utf8 tests\windows_menu.py easy powershell -NoProfile -Command wra1th || exit /b 1
+          python -X utf8 tests\windows_menu.py easy powershell -NoProfile -Command wra1th easy || exit /b 1
           python -X utf8 tests\windows_menu.py menu cmd /c "%LOCALAPPDATA%\Microsoft\WindowsApps\wra1th.cmd" menu
       - name: Update the way older versions do
         if: ${{ !cancelled() }}

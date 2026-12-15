@@ -52,7 +52,7 @@ class Home(Screen):
                  ("prompts", "AI PROMPTS", "questions to ask about a scan", lambda: app.push(Prompts(app))),
                  ("other", "OTHER COMPUTERS", "copy the line that starts WRA1TH there", lambda: app.push(GetScreen(app))),
                  ("more", "MORE", "single tools, saved pages, settings", lambda: app.push(more_screen(app)))]
-        self.menu = Menu([item(k, "", name, hint, go=go) for k, name, hint, go in rows], self.menu and self.menu.current["key"], on_pick=lambda it: it["go"]())
+        self.menu = Menu([item(k, "", f"{n}  {name}", hint, go=go) for n, (k, name, hint, go) in enumerate(rows, 1)], self.menu and self.menu.current["key"], on_pick=lambda it: it["go"]())
 
     def on_show(self):
         self.banner.still = bool(self.app.state.get("still"))
@@ -78,7 +78,7 @@ class Home(Screen):
         body.add()
         self.menu.render(body, w, h - 3 - len(body))
         rows = h - 3
-        return [""] + list(body[:rows]) + [""] * max(0, rows - len(body)) + [rule(w), footer(self.app, w, [("↑↓", "select"), ("enter", "start"), ("q", "quit")], h - 1)]
+        return [""] + list(body[:rows]) + [""] * max(0, rows - len(body)) + [rule(w), footer(self.app, w, [("1-9", "pick"), ("↑↓", "select"), ("enter", "start"), ("q", "quit")], h - 1)]
 
     def key(self, k):
         self.banner.skip()
@@ -249,7 +249,7 @@ SCREENS = {"commands": CommandsScreen, "docker": DockerScreen, "prompts": Prompt
 
 
 def main(argv):
-    """Words are commands (cli.py). Nothing at all opens a menu: numbers on Windows (easy.py), arrows on a Mac."""
+    """Words are commands (cli.py). Nothing at all opens the big menu, in the window you're in. The plain one with numbers (easy.py) is for when that can't run."""
     argv, stats = list(argv), os.environ.pop("WRA1TH_STATS", "")
     here = "--here" in argv or bool(os.environ.get("WRA1TH_HERE"))
     for a in [a for a in argv if a == "--here" or a.startswith(("--stats=", "--at="))]:
@@ -258,14 +258,18 @@ def main(argv):
             os.chdir(a[5:])
         stats = a[8:] if a.startswith("--stats=") else stats
     move_in()
-    first = argv[0].lower() if argv else "easy" if system.WINDOWS else "menu"
+    first = argv[0].lower() if argv else "menu"
     if first not in ("easy", "menu"):
         return cli.main(argv)
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
-        if system.WINDOWS and not argv and not sys.stdin.isatty() and not sys.stdout.isatty() and not os.environ.get("WRA1TH_QUIET") and system.new_window(["easy"]):
-            print("  WRA1TH opens in a window of its own, because you can't type an answer in this one.")
+        alone = system.WINDOWS and not argv and not sys.stdin.isatty() and not sys.stdout.isatty() and not os.environ.get("WRA1TH_QUIET")
+        if alone and system.take_console():
+            cli.SCREEN = True
+        elif alone and (system.own_window([f"--at={os.getcwd()}", "menu"]) or system.new_window(["menu"])):
+            print("  WRA1TH opens in a window of its own, because this one can only show text.")
             return 0
-        return cli.main(["help"])
+        else:
+            return cli.main(["help"])
     if first == "easy":
         import easy
         cli.ready()
@@ -277,7 +281,10 @@ def main(argv):
             return easy.menu()
         finally:
             system.leave()
-    return arrows(argv[1:], here, stats)
+    try:
+        return arrows(argv[1:], here, stats)
+    except tui.NoScreen:  # this window can't draw the big menu
+        return main(["easy"])
 
 
 def arrows(words, here=False, stats=""):
@@ -332,6 +339,9 @@ def arrows(words, here=False, stats=""):
     try:
         with (tui.WinTerminal if system.WINDOWS else Terminal)() as term:
             app.run(term, [Home(app, stats)])
+    except tui.NoScreen:
+        app.handed_over = True  # the plain menu goes on from here
+        raise
     except Exception:
         log = tui.STATE_DIR / "crash.log"
         log.write_text(traceback.format_exc(), encoding="utf-8")

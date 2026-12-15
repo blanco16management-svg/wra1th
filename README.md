@@ -113,7 +113,7 @@ You never have to type more than a number, but everything in the menu is a comma
 
 | Type this | And you get |
 |---|---|
-| `wra1th` | the menu with numbers |
+| `wra1th` | the menu: press a number, or use the arrows |
 | `wra1th history youtube --days 7` | pages, searches and downloads with this word, from the last week |
 | `wra1th history "history.json"` | the same from a saved JSON file |
 | `wra1th scan` | everything, saved as one `.wra1th` file on the desktop |
@@ -121,7 +121,7 @@ You never have to type more than a number, but everything in the menu is a comma
 | `wra1th running` · `disk` · `online` | what slows the PC down, fills it up, or breaks the connection |
 | `wra1th ports 3000` · `stop 3000` | which program uses a port, and how to free it |
 | `wra1th lock "photo.jpg"` | a file only your password opens |
-| `wra1th menu` | the big menu with arrows |
+| `wra1th easy` | a plain menu, only text and numbers |
 | `wra1th help` | all the others |
 
 Add `--json` to save any answer as a file, or to send it on:

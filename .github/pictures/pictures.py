@@ -123,7 +123,7 @@ def record(out):
         w.close(out / f"{name}.json")
         print(name)
 
-    start = "wra1th" if WINDOWS else "wra1th easy"
+    start = "wra1th easy"
     shot("menu", 92, 15, start)
     shot("tour", 112, 32, start, "1", "1", "" if WINDOWS else "History", "1", "shader")
     shot("scan", 112, 22, "wra1th open MILA-PC.wra1th")

@@ -920,7 +920,7 @@ EVERY = [  # (group, name, what comes after it, what it does, function, other na
     ("YOUR OWN", "ssh", "NAME", "connect to one", ssh, ("connect",)),
     ("YOUR OWN", "docker", "", "containers, images and volumes", docker, ("containers",)),
     ("YOUR OWN", "prompts", "", "ready questions for an AI", prompts, ()),
-    ("WRA1TH", "easy", "", "a menu where you type a number" + (". Only  wra1th  does that too" if WINDOWS else ""), None, ()),
+    ("WRA1TH", "easy", "", "a plain menu where you type a number", None, ()),
     ("WRA1TH", "menu", "", "the big menu with arrows" + ("" if WINDOWS else ". Only  wra1th  does that too"), None, ()),
     ("WRA1TH", "update", "", "get the newest version", update, ("upgrade",)),
     ("WRA1TH", "uninstall", "", "take it off this computer", uninstall, ("remove",)),

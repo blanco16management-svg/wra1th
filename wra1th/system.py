@@ -286,6 +286,30 @@ def leave(closing=False):
                      creationflags=0x08000000 | 0x00000200, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def take_console():
+    """Goes on in the window it was started from, when only the typing and the answers were sent somewhere else. False when there's no window to see."""
+    import ctypes
+    import msvcrt
+    k, u = ctypes.windll.kernel32, ctypes.windll.user32
+    k.GetConsoleWindow.restype = ctypes.c_void_p
+    hwnd = k.GetConsoleWindow()
+    if not hwnd or not (os.environ.get("WT_SESSION") or u.IsWindowVisible(ctypes.c_void_p(hwnd))):  # PowerShell ISE has a console too, but a hidden one
+        return False
+    try:
+        into, out = os.open("CONIN$", os.O_RDWR | os.O_BINARY), os.open("CONOUT$", os.O_RDWR | os.O_BINARY)
+        sys.stdout.flush()
+        for f, fds in ((into, [0]), (out, [1, 2])):
+            for fd in fds:
+                os.dup2(f, fd)
+                k.SetStdHandle(ctypes.c_ulong((-10 - fd) & 0xFFFFFFFF), ctypes.c_void_p(msvcrt.get_osfhandle(fd)))
+        sys.stdin = open(0, encoding="utf-8", errors="replace", closefd=False)
+        sys.stdout = open(1, "w", encoding="utf-8", errors="replace", buffering=1, closefd=False)
+        sys.stderr = open(2, "w", encoding="utf-8", errors="replace", buffering=1, closefd=False)
+        return sys.stdin.isatty() and sys.stdout.isatty()
+    except (OSError, ValueError):
+        return False
+
+
 def new_window(args):
     """A plain new console window, for when this one only shows text and can't be typed in (like PowerShell ISE)."""
     try:

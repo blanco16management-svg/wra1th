@@ -540,6 +540,10 @@ class Terminal:
         return 0.2126 * r_ + 0.7152 * g_ + 0.0722 * b_ < 0.5
 
 
+class NoScreen(Exception):
+    pass
+
+
 class WinTerminal(Terminal):
     """The same, for cmd and PowerShell."""
 
@@ -547,7 +551,8 @@ class WinTerminal(Terminal):
         self.console, self.fd, self.out, self.pending = Console(), self, sys.stdout.fileno(), b""
 
     def __enter__(self):
-        self.console.raw()
+        if not self.console.raw():
+            raise NoScreen
         self.write(self.ENTER)
         return self
 
