@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wra1th"
+dynamic = ["version"]
+description = "See what happened on a Windows PC, and keep the things you do every day one command away."
+readme = ".github/README.md"
+requires-python = ">=3.9"
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Homepage = "https://github.com/blanco16management-svg/wra1th"
+
+[project.scripts]
+wra1th = "wra1th.__main__:run"
+w1 = "wra1th.__main__:run"
+
+[tool.setuptools]
+packages = ["wra1th", "wra1th.readers", "wra1th.prompts"]
+
+[tool.setuptools.package-data]
+"wra1th" = ["prompts/*"]
+"wra1th.readers" = ["page.html"]
+
+[tool.setuptools.dynamic]
+version = { attr = "wra1th.installed.VERSION" }

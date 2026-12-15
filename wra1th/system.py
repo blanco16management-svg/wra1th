@@ -41,9 +41,9 @@ def command(args=()):
 
 
 def restart_as_admin(args):
-    """Windows asks for permission and opens a new window. True when the answer was yes."""
+    """Windows asks for permission and opens the big menu in a new window. True when the answer was yes."""
     import shutil
-    line = command(["--here", *args])
+    line = command(["--here", "menu", *args])
     wt = shutil.which("wt")
     if wt:
         line = [wt, "-w", "new", "new-tab", *(["-p", "WRA1TH"] if has_profile() else []), "--title", "WRA1TH", *line]
@@ -262,12 +262,15 @@ def stay():
         _open.append(open(ONCE / f"open-{os.getpid()}", "w"))
 
 
-def leave():
+def leave(closing=False):
     """The last window to close removes the folder. Python can't delete itself, so a hidden command does it a moment later."""
     if not (ONCE and WINDOWS and _open):
         return
-    while _open:
+    _open.pop().close()
+    while closing and _open:
         _open.pop().close()
+    if _open:  # the arrow menu was opened from the number menu, and that one goes on
+        return
     for f in ONCE.glob("open-*"):
         try:
             f.unlink()
@@ -277,6 +280,15 @@ def leave():
         remove_profile()
     subprocess.Popen(f'cmd /d /c "for /l %i in (1,1,20) do @(if exist "{ONCE}" (ping -n 2 127.0.0.1 >nul & rd /s /q "{ONCE}" 2>nul))"', cwd=os.environ.get("SystemRoot", "C:\\"),
                      creationflags=0x08000000 | 0x00000200, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def new_window(args):
+    """A plain new console window, for when this one only shows text and can't be typed in (like PowerShell ISE)."""
+    try:
+        subprocess.Popen(command(["--here", *args]), creationflags=subprocess.CREATE_NEW_CONSOLE, close_fds=True)
+        return True
+    except OSError:
+        return False
 
 
 def own_window(args):
