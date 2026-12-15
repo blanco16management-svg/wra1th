@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "wra1th"
+name = "wra1th-pc"
 dynamic = ["version"]
 description = "See what happened on a Windows PC, and keep the things you do every day one command away."
 readme = "README.md"

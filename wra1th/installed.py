@@ -18,6 +18,7 @@ SITE = "https://blanco16management-svg.github.io/wra1th"  # serves install.ps1, 
 HERE = Path(__file__).resolve().parent
 OLD_HOMES = [Path.home() / ".config" / n for n in ("wraith", "forensic")]  # where this program kept its things under its old names, newest first
 NAMES = ("wra1th", "w1")
+PACKAGE = "wra1th-pc"  # the name on PyPI, which takes wra1th for the same word as wraith, and that belongs to somebody else
 LINES = [("WINDOWS", "in PowerShell: stays as the command wra1th", f"irm {SITE} | iex"),
          ("WINDOWS, ONLY ONCE", "in PowerShell: removes itself when you close it", f"$env:WRA1TH_MODE='once'; irm {SITE} | iex"),
          ("MAC", "in Terminal", f"curl -fsSL {SITE}/mac | sh")]
@@ -27,7 +28,7 @@ def package():
     """The pip package this copy belongs to, or nothing."""
     from importlib import metadata
     try:
-        return next((d for d in metadata.distributions(name="wra1th") if Path(str(d.locate_file("wra1th"))).resolve() == HERE), None)
+        return next((d for d in metadata.distributions(name=PACKAGE) if Path(str(d.locate_file("wra1th"))).resolve() == HERE), None)
     except (OSError, ValueError):
         return None
 
@@ -48,11 +49,11 @@ def update_command():
         return ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", f"$env:WRA1TH_MODE='update'; irm {SITE} | iex; exit $LASTEXITCODE"] if system.WINDOWS else ["/bin/sh", "-c", f"curl -fsSL {SITE}/mac | sh -s -- --quiet"]
     if way == "pip":
         try:  # from the same place as last time: that isn't always PyPI
-            source = json.loads(package().read_text("direct_url.json") or "{}").get("url") or "wra1th"
+            source = json.loads(package().read_text("direct_url.json") or "{}").get("url") or PACKAGE
         except (ValueError, AttributeError):
-            source = "wra1th"
+            source = PACKAGE
         return [sys.executable, "-m", "pip", "install", "--upgrade", "--disable-pip-version-check", source]
-    return {"uv": ["uv", "tool", "upgrade", "wra1th"], "pipx": ["pipx", "upgrade", "wra1th"]}.get(way)
+    return {"uv": ["uv", "tool", "upgrade", PACKAGE], "pipx": ["pipx", "upgrade", PACKAGE]}.get(way)
 
 
 def update():
@@ -76,7 +77,7 @@ def uninstall():
     if system.WINDOWS:
         system.remove_profile()
     if way != "installer":
-        cmd = {"pip": [sys.executable, "-m", "pip", "uninstall", "-y", "wra1th"], "pipx": ["pipx", "uninstall", "wra1th"], "uv": ["uv", "tool", "uninstall", "wra1th"]}[way]
+        cmd = {"pip": [sys.executable, "-m", "pip", "uninstall", "-y", PACKAGE], "pipx": ["pipx", "uninstall", PACKAGE], "uv": ["uv", "tool", "uninstall", PACKAGE]}[way]
         try:
             if subprocess.call(cmd):
                 return 1
