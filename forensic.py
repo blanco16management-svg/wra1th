@@ -138,6 +138,7 @@ class Home(Screen):
         what = "everything important on this PC, saved in one file" if system.WINDOWS else "a drive, folder or file: everything important, saved in one file"
         self.menu = Menu(numbered([item("scan", "", "SCAN", what, go=lambda: start_scan(app)),
                                    item("open", "", "OPEN A SCAN", "read a scan from this or another computer", go=lambda: app.push(OpenList(app))),
+                                   item("info", "", "INFO", "every command, copied with one click", go=lambda: app.push(InfoScreen(app))),
                                    item("more", "", "MORE", "single tools, saved pages, setup", go=lambda: app.push(more_screen(app)))]), sel, on_pick=lambda it: it["go"]())
 
     def on_show(self):
@@ -567,6 +568,49 @@ class ReadScreen(Screen):
         body.add()
         self.menu.render(body, w, h - 6 - len(body))
         return chrome(self.app, w, h, [self.case.name], body, [("↑↓", "move"), ("→", "open"), ("←", "back"), ("q", "quit")])
+
+    def key(self, k):
+        if k == "q":
+            self.app.quit()
+        elif self.menu.key(k) == "back":
+            self.app.pop()
+
+
+RAW = f"https://raw.githubusercontent.com/{REPO}/main/install"
+COMMANDS = [
+    ("INSTALL ON ANOTHER COMPUTER", [
+        ("Windows PowerShell", f'curl.exe -fsSL {RAW}.cmd -o "$env:TEMP\\f.cmd"; & "$env:TEMP\\f.cmd"'),
+        ("Windows cmd", f'curl -fsSL {RAW}.cmd -o "%TEMP%\\f.cmd" && "%TEMP%\\f.cmd"'),
+        ("Mac Terminal", f"curl -fsSL {RAW}.sh | sh")]),
+    ("COMMANDS", [
+        ("Open the menu", "forensic"), ("Scan, save in one file", "forensic scan"), ("Read a scan", "forensic open FILE"), ("Scan a drive or folder", "forensic scan FOLDER"),
+        ("Only browser history", "forensic history FILE"), ("List all tools", "forensic tools"), ("Get the newest version", "forensic update")]),
+]
+
+
+class InfoScreen(Screen):
+    """Every command. Enter or a click copies it."""
+
+    def __init__(self, app):
+        super().__init__(app)
+        items = []
+        for title, rows in COMMANDS:
+            items.append(section(title))
+            items += [item(cmd, "", name, cmd) for name, cmd in rows]
+        self.menu = Menu(numbered(items), on_pick=lambda it: self.copy(it["key"]))
+
+    def copy(self, cmd):
+        if tui.copy_text(cmd):
+            self.app.toast("Copied: " + fit(cmd, 40, pad=False))
+        else:
+            self.app.toast("Couldn't copy it", "err")
+
+    def render(self, w, h):
+        body = Body(self.app)
+        body.add("   " + accent("/// ") + b("CLICK TO COPY") + accent(" ///") + muted("  then paste it in the other window"))
+        body.add()
+        self.menu.render(body, w, h - 6 - len(body))
+        return chrome(self.app, w, h, ["INFO"], body, [("↑↓", "move"), ("enter", "copy"), ("←", "back"), ("q", "quit")])
 
     def key(self, k):
         if k == "q":

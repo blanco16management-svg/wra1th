@@ -1,4 +1,5 @@
 """Plays the menu in a real Windows console (needs pywinpty and pyte): opens it, scans this PC, quits."""
+import subprocess
 import sys
 import time
 
@@ -38,12 +39,20 @@ show("starting", 120, "READY TO SCAN")
 home = show("menu", 4)
 p.write("\x1b[B")
 down = show("arrow down", 2)
-p.write("\x1b[A\r")
+p.write("\x1b[B\r")
+show("info", 3)
+p.write("\r")
+info = show("copied", 4, "Copied")
+clip = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Clipboard"], capture_output=True, text=True).stdout
+p.write("\x1b[D")
+show("back", 2)
+p.write("1")
 done = show("scan", 420, "SCAN COMPLETE")
 p.write("q")
 time.sleep(2)
 assert "READY TO SCAN" in home, "no menu"
 assert "► [02]" in down, "arrow keys"
+assert "Copied" in info and "install.cmd" in clip and "curl.exe" in clip, f"copy: {clip!r}"
 assert "SCAN COMPLETE" in done, "scan"
 assert not p.isalive(), "q should quit"
 print("menu works")

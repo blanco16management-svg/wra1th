@@ -439,8 +439,7 @@ def quick_look(path):
 
 def copy_text(text):
     try:
-        subprocess.run(["pbcopy"], input=text, text=True, timeout=3)
-        return True
+        return subprocess.run(["clip" if WINDOWS else "pbcopy"], input=text, text=True, timeout=5).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
 
