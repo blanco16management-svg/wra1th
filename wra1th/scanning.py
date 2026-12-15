@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import system
 import tui
 from banner import noise
-from readers import case as C, disk, memory, pack, page, scanfile
+from readers import case as C, disk, jsonfiles, memory, pack, page, scanfile
 from readers.common import Problem, SQLITE_MAGIC, db_tables, head, walk
 from readers.fullscan import SLOW
 from readers.recover import new_folder
@@ -41,6 +41,8 @@ BROWSER_TABLES = ({"urls", "visits"}, {"moz_places"}, {"history_items"})
 def what_is(f):
     """A short description when a file is evidence, otherwise an empty string."""
     low, h = f.name.lower(), head(f, 1024)
+    if low.endswith(jsonfiles.ENDS):
+        return {"history": "Browser history", "known": "Saved list"}.get(jsonfiles.what(f), "")
     if h[:16] == SQLITE_MAGIC:
         return "Browser history" if any(t <= db_tables(f) for t in BROWSER_TABLES) else "Windows Timeline" if low == "activitiescache.db" else ""
     if h[:4] == b"regf":
@@ -72,7 +74,7 @@ def candidates(app):
             low = f.name.lower()
             if scanfile.is_scan(f):
                 groups.setdefault((f.parent, "Saved scan"), []).append(f)
-            elif (low in NAMES or low.endswith(ENDS)) and str(f) not in seen:
+            elif (low in NAMES or low.endswith(ENDS + jsonfiles.ENDS)) and str(f) not in seen:
                 what = what_is(f)
                 if what:
                     groups.setdefault((f.parent, what), []).append(f)
@@ -378,6 +380,26 @@ def keep(case, r, about):
 
 # ═══════════════════════════════════════ what a scan found ═══════════════════════════════════════
 
+def save_json(app, results, about, what=""):
+    """Everything in one JSON file in Downloads, next to the ones that are there already."""
+    name = " ".join(x for x in ("WRA1TH", re.sub(r"(?i)(\.(json|jsonl|ndjson))+$", "", about.get("name") or "scan"), what) if x)
+    stem = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "-", name)[:150].strip()
+    where, n = Path.home() / "Downloads" / f"{stem}.json", 2
+    while where.exists():
+        where, n = where.with_name(f"{stem} {n}.json"), n + 1
+
+    def job(step):
+        step(0.1, "Writing every event…")
+        where.parent.mkdir(parents=True, exist_ok=True)
+        return scanfile.save_json(where, results, about)
+
+    def done(path):
+        app.toast(f"Saved in Downloads: “{path.name}”")
+        if not quiet():
+            reveal(path)
+    app.push(Work(app, [about.get("name") or "SCAN", "JSON"], "SAVING", job, done))
+
+
 class Results(Screen):
     """After a scan, and when a saved one is opened: how it looks, and what you can do with it."""
 
@@ -399,6 +421,7 @@ class Results(Screen):
         if len(self.results) > 1:
             items.append(item("tools", "", "TOOL BY TOOL", plural(len(self.results) - 1, "tool"), go=lambda: app.push(ToolList(app, self))))
         items.append(item("csv", "", "SAVE AS SPREADSHEETS", "every event, one file per area, in Downloads", go=self.sheets))
+        items.append(item("json", "", "SAVE AS JSON", "everything in one file, for other programs, in Downloads", go=lambda: save_json(app, self.results, self.about)))
         if self.path:
             items += [item(str(p), "", f"COPY TO {name.upper()}", "to take it to another computer", go=lambda p=p: self.carry(p)) for p, name in system.sticks()]
             items.append(item("show", "", "SHOW THE FILE", short(self.path), go=lambda: reveal(self.path)))
@@ -661,6 +684,7 @@ class ToolResult(Screen):
         if getattr(r, "recover", None) and r.recover.items:
             good = sum(1 for i in r.recover.items if i["good"])
             acts.append(item("save", "", "SAVE FILES", f"{good:,} can be saved to Downloads", go=lambda: app.push(recover_screen(app, parent.case, r))))
+        acts.append(item("json", "", "SAVE AS JSON", "everything it found, for other programs, in Downloads", go=lambda: save_json(app, {tool: r}, parent.about, r.title)))
         if isinstance(parent, CaseScreen):
             acts.append(item("again", "", "RUN AGAIN", "", go=self.again))
         self.menu = Menu(acts, on_pick=lambda it: it["go"]())
