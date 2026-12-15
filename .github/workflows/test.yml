@@ -1,0 +1,41 @@
+name: test
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: /usr/bin/python3 tests/check.py
+  windows:
+    runs-on: windows-latest
+    env:
+      FORENSIC_OWN_PYTHON: "1"
+      FORENSIC_QUIET: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install with the one line from the README
+        shell: cmd
+        run: curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/install.cmd -o "%TEMP%\f.cmd" && "%TEMP%\f.cmd" --quiet
+      - name: Commands
+        shell: cmd
+        run: |
+          set "PATH=%LOCALAPPDATA%\Microsoft\WindowsApps;%PATH%"
+          call forensic --version
+          call forensic tools
+          "%LOCALAPPDATA%\forensic\python\tools\python.exe" -X utf8 tests\check.py
+      - name: Scan this PC
+        shell: cmd
+        run: |
+          set "PATH=%LOCALAPPDATA%\Microsoft\WindowsApps;%PATH%"
+          call forensic scan
+          dir "%USERPROFILE%\Desktop\*.forensic"
+      - name: The menu
+        shell: cmd
+        run: |
+          python -m pip install -q pywinpty pyte
+          python -X utf8 tests\windows_menu.py cmd /c "%LOCALAPPDATA%\Microsoft\WindowsApps\forensic.cmd"
+      - name: Update
+        shell: cmd
+        run: call "%LOCALAPPDATA%\Microsoft\WindowsApps\forensic.cmd" update
