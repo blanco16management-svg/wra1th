@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -29,6 +30,7 @@ for tool, least in (("startup", 50), ("connections", 1), ("antivirus", 0), ("log
     except C.Problem as e:
         print(f"{tool}: {e}")
         assert not least, tool
+print("Windows Terminal:", shutil.which("wt") or "not on this computer")
 assert system.add_profile("wraith.py --here")
 data = json.loads(system.profile_file().read_text(encoding="utf-8"))["profiles"][0]
 assert data["name"] == "WRAITH" and data["opacity"] < 100 and system.has_profile()

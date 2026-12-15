@@ -66,7 +66,7 @@ def scan_of(*rows):
             "warnings": [], "explain": {}, "events": [[1_790_000_000_000_000 + i, kinds.index(k), t, s, "", "", "", [], [], None, 0] for i, (k, t, s) in enumerate(rows)]}
 
 
-assert rules.apply(scan_of(("web", "News", "example.org"), ("program", "notepad.exe", "C:\\Windows\\notepad.exe"), ("program", "ssh-keygen.exe", "C:\\Windows\\System32\\OpenSSH"))) == []
+assert rules.apply(scan_of(("web", "News", "example.org"), ("program", "notepad.exe", "C:\\Windows\\notepad.exe"), ("program", "ssh-keygen.exe", "C:\\Windows\\System32\\OpenSSH"), ("program", "GenPass", ""))) == []
 hit = rules.apply(scan_of(("program", "mimikatz.exe", "C:\\Users\\Sam\\Downloads\\mimikatz.exe")))
 assert hit and hit[0]["level"] == "high" and hit[0]["events"] == [0] and all(hit[0][k] for k in ("title", "why", "innocent", "next"))
 names = [p["name"] for p in pack.prompts()]

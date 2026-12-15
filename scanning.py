@@ -447,7 +447,7 @@ class Results(Screen):
             body.add()
             for f in take:
                 tw = min(40, w // 2 - 8)
-                body.add("   " + bars(f["level"]) + " " + fit(f["title"], tw) + " " + muted(fit(", ".join(f["names"]), max(8, w - tw - 28), pad=True)) + " " + faint(f["proof"]), click=lambda f=f: self.app.push(finding(self.app, self, f)))
+                body.add("   " + bars(f["level"]) + " " + fit(f["title"], tw) + " " + muted(fit(", ".join(f["names"]), max(8, w - tw - 33), pad=True)) + " " + faint(f["proof"]), click=lambda f=f: self.app.push(finding(self.app, self, f)))
             more = len(d["findings"]) - len(take)
             if more > 0 and h - 6 - len(body) - len(self.menu.items) >= 2:
                 body.add("       " + faint(f"and {more} more"))
