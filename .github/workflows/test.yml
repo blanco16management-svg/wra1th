@@ -12,9 +12,11 @@ jobs:
       - run: /usr/bin/python3 tests/toolbox.py
       - name: Install with the one line
         run: |
+          mkdir -p ~/.local/bin ~/.local/share/forensic
+          echo 'exec python3 "$HOME/.local/share/forensic/forensic.py"' > ~/.local/bin/forensic
           WRAITH_REPO=${{ github.repository }} WRAITH_REF=${{ github.sha }} sh install.sh --quiet
           ~/.local/bin/wraith --version
-          ~/.local/bin/forensic --version
+          [ ! -e ~/.local/bin/forensic ] && [ ! -e ~/.local/share/forensic ]
   windows:
     runs-on: windows-latest
     timeout-minutes: 40
@@ -29,15 +31,19 @@ jobs:
       - name: Install from PowerShell
         shell: powershell
         run: |
+          mkdir "$env:LOCALAPPDATA\forensic\app", "$env:LOCALAPPDATA\Microsoft\WindowsApps" -Force | Out-Null
+          Set-Content "$env:LOCALAPPDATA\forensic\app\forensic.py" 'print(1)'
+          Set-Content "$env:LOCALAPPDATA\Microsoft\WindowsApps\forensic.cmd" "@python `"$env:LOCALAPPDATA\forensic\app\forensic.py`" %*"
           $env:WRAITH_MODE = 'update'
           irm "$env:RAW/install.ps1" | iex
+          Start-Sleep 8
+          if ((Test-Path "$env:LOCALAPPDATA\forensic") -or (Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\forensic.cmd")) { throw 'the old one is still there' }
           if (-not (Test-Path "$env:LOCALAPPDATA\wraith\app\wraith.py")) { throw 'not installed' }
       - name: Commands
         shell: cmd
         run: |
           set "PATH=%LOCALAPPDATA%\Microsoft\WindowsApps;%PATH%"
           call wraith --version || exit /b 1
-          call forensic --version || exit /b 1
           call wraith tools || exit /b 1
       - name: Checks
         shell: powershell

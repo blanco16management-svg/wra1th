@@ -35,6 +35,6 @@ After that, type `wraith`.
 ## Good to know
 
 - A scan holds private things. Only scan computers you're allowed to look at, and think before you give a scan to an AI.
-- Scans made under the old name (`.forensic`) still open, and the command `forensic` still works.
+- Scans made under the old name (`.forensic`) still open. The old command `forensic` is gone, and installing WRAITH removes it.
 - `wraith help` lists everything you can type. `wraith uninstall` takes it away again.
 - It needs Windows 10 or newer, or a Mac with Apple's command line tools. On Windows it gets its own Python when there is none.

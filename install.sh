@@ -14,9 +14,8 @@ rm -rf "$tmp/app/tests" "$tmp/app/.github"; touch "$tmp/app/.installed"
 files=$(find "$tmp/app" -type f | wc -l | tr -d ' ')
 stats=$(echo "$got $files" | LC_ALL=C awk '{printf "%.1f MB in %.1f s  ·  %.1f MB/s  ·  %d files", $1/1048576, $2, $3/1048576, $4}')
 mkdir -p "$(dirname "$app")" "$bin"; rm -rf "$app"; cp -R "$tmp/app" "$app"; chmod 755 "$app"
-for name in wraith forensic; do  # forensic is the old name, it keeps working
-  printf '#!/bin/sh\nexec "%s" -X utf8 "%s/wraith.py" "$@"\n' "$py" "$app" > "$bin/$name"; chmod +x "$bin/$name"
-done
+printf '#!/bin/sh\nexec "%s" -X utf8 "%s/wraith.py" "$@"\n' "$py" "$app" > "$bin/wraith"; chmod +x "$bin/wraith"
+if grep -qsE 'share/(forensic/forensic|wraith/wraith)\.py' "$bin/forensic"; then rm -f "$bin/forensic"; fi  # the command from before the new name
 rm -rf "$HOME/.local/share/forensic"
 case ":$PATH:" in *":$bin:"*) ;; *)
   rc="$HOME/.zshrc"; grep -qsE '# (wraith|forensic) command' "$rc" || printf '\nexport PATH="$HOME/.local/bin:$PATH"  # wraith command\n' >> "$rc";; esac

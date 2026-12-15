@@ -222,13 +222,18 @@
             [void][IO.Directory]::CreateDirectory($bin)
             $shim = "@`"$py`" -X utf8 `"$main`" %*`r`n"
             $oem = [Text.Encoding]::GetEncoding([Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage)
-            foreach ($x in 'wraith', 'forensic') { [IO.File]::WriteAllText((Join-Path $bin "$x.cmd"), $shim, $oem) }  # forensic is the old name, it keeps working
+            [IO.File]::WriteAllText((Join-Path $bin 'wraith.cmd'), $shim, $oem)
             $path = [string][Environment]::GetEnvironmentVariable('Path', 'User')
             if (($path -split ';') -notcontains $bin) { [Environment]::SetEnvironmentVariable('Path', ($path.TrimEnd(';') + ';' + $bin).TrimStart(';'), 'User') }
             if (($env:Path -split ';') -notcontains $bin) { $env:Path += ";$bin" }
             $old = Join-Path $env:LOCALAPPDATA 'forensic'
             if (Test-Path -LiteralPath (Join-Path $old 'app\forensic.py')) {  # the version from before the new name
                 try { Rename-Item -LiteralPath $old 'forensic-old'; Remove-Item -LiteralPath "$old-old" -Recurse -Force } catch { }
+            }
+            $was = Join-Path $bin 'forensic.cmd'
+            if ((Test-Path -LiteralPath $was) -and [IO.File]::ReadAllText($was) -match '\\(forensic\\app\\forensic|wraith\\app\\wraith)\.py') {  # its old command. A moment later, because it may be running this
+                $env:WRAITH_WAS = $was
+                Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/d /c "ping -n 4 127.0.0.1 >nul & del /q "%WRAITH_WAS%""'
             }
         }
         $speed = $got.Bytes / [Math]::Max(0.001, $got.Seconds)

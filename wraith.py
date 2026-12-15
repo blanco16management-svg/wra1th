@@ -252,7 +252,7 @@ def uninstall():
     if not (HERE / ".installed").exists():
         print("  This copy wasn't installed with the installer. Delete its folder to get rid of it: " + short(HERE))
         return 1
-    names = ("wraith", "forensic")
+    names = ("wraith",)
     if system.WINDOWS:
         system.remove_profile()
         starts = [Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WindowsApps" / f"{n}.cmd" for n in names]
