@@ -154,12 +154,14 @@ assert "Pick a number" not in play("0") and "isn't there" in play("3", "3", "gon
 text = play("1", "5", "export.json", "1", "other", "3", "0", "0", "0")
 assert "Next time you can also type:  wra1th history export.json" in text and "1 of 2" in text and list(box.glob("WRA1TH history *.json")), text
 play()  # the window closes in the middle
+assert "w1 1 1" in run("1")[1] and "20 of 60" in run("1", "1", "History", "youtube", screen=False)[1] and "w1 3 3" in run("3", "3")[1]
+assert run("9")[0] == run("1", "9")[0] == 1 and "isn't there" in run("3", "3", "gone.exe")[1]
 
 # ── for real, with the output going to another program ──
 r = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "main.py"), "history", "History", "youtube"], capture_output=True, stdin=subprocess.DEVNULL)
 assert r.returncode == 0 and b"20 of 60" in r.stdout and b"\x1b" not in r.stdout and not r.stderr, (r.stdout, r.stderr)
 r = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "main.py")], capture_output=True, stdin=subprocess.DEVNULL)
-assert r.returncode == 0 and b"Type  wra1th  and one of these" in r.stdout, r
+assert r.returncode == 0 and b"w1 1" in r.stdout and b"What do you want to do?" in r.stdout, r  # never a new window: the menu is printed where you are
 assert installed.how() == "" and installed.update_command() is None
 os.chdir(ROOT)
 print("typing and the number menu work on", os.name, sys.version.split()[0])

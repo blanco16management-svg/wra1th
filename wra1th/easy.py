@@ -147,6 +147,42 @@ def more(words):
             start(words + extra)
 
 
+def numbers(words):
+    """The same menu without any questions, for a window that only shows text, like PowerShell ISE:  w1 1  opens the first part,  w1 1 2  does the second thing in it."""
+    def lines(title, rows, start):
+        say("\n  " + b(title) + "\n")
+        for i, (name, hint) in enumerate(rows, 1):
+            say(f"   {b(accent(fit(f'w1 {start}{i}', 8)))}" + fit(name, 46) + muted(hint))
+
+    def at(word, rows):
+        if not word.isdigit() or not 0 < int(word) <= len(rows):
+            raise cli.Problem(f"There's no {word}. Pick a number from 1 to {len(rows)}.")
+        return rows[int(word) - 1]
+    if not words:
+        lines("WRA1TH   What do you want to do?", [(n, h) for n, h, _ in MENU], "")
+        say("\n  Type one of these, like  w1 1  and press enter.")
+        return 0
+    name, _, rows = at(words[0], MENU)
+    if len(words) == 1:
+        lines(name, [(n, "") for n, _, _ in rows], words[0] + " ")
+        say(f"\n  Type one of these, like  w1 {words[0]} 1  and press enter. Back to the start:  w1")
+        return 0
+    name, cmd, questions = at(words[1], rows)
+    extra = words[2:]
+    if questions and not extra:
+        kind, text = questions[0]
+        if kind in ("file", "word") or kind == "pc" and not WINDOWS:
+            say(f"\n  {text}\n  Type it behind the numbers:  w1 {words[0]} {words[1]} " + ('"C:\\folder\\file"' if kind != "word" else "NAME"))
+            return 0
+        if kind == "pick":
+            cmd = "commands" if text == "commands" else "servers"
+    if cmd == "menu":
+        raise cli.Problem("The big menu needs a normal PowerShell or cmd window. Type  w1  there.")
+    if cmd == "open" and cli.holds(extra[0]):
+        cmd = cli.holds(extra[0])
+    return cli.main([cmd, *extra])
+
+
 def menu():
     cli.MANY, cli.HINTS = 20, False
     try:

@@ -205,7 +205,6 @@ def setup_screen(app):
         None if disk.ready() else Action("", "INSTALL THE SLEUTH KIT", install(get_kit, "Installing The Sleuth Kit"), "to find deleted files on drives"),
         None if memory.ready() else Action("", "INSTALL VOLATILITY", install(get_vol, "Installing Volatility"), "to read memory dumps"),
         Action("", "TURN THE ANIMATION " + ("ON" if app.state.get("still") else "OFF"), flip("still"), "the smoke in the banner"),
-        Action("", "OPEN IN " + ("THE SAME WINDOW" if app.state.get("own_window") else "ITS OWN WINDOW"), flip("own_window"), "instead of a window of its own" if app.state.get("own_window") else "its own window is see-through") if system.WINDOWS else None,
         Action("", "UNINSTALL", gone, "take WRA1TH off this computer", danger=True) if newer else None])
 
 
@@ -265,11 +264,8 @@ def main(argv):
         alone = system.WINDOWS and not argv and not sys.stdin.isatty() and not sys.stdout.isatty() and not os.environ.get("WRA1TH_QUIET")
         if alone and system.take_console():
             cli.SCREEN = True
-        elif alone and (system.own_window([f"--at={os.getcwd()}", "menu"]) or system.new_window(["menu"])):
-            print("  WRA1TH opens in a window of its own, because this one can only show text.")
-            return 0
         else:
-            return cli.main(["help"])
+            return cli.main(["help"] if argv else ["easy"])  # never another window: the menu is printed here, and you pick with  w1 1
     if first == "easy":
         import easy
         cli.ready()
@@ -307,8 +303,6 @@ def arrows(words, here=False, stats=""):
     app = App()
     app.handed_over, after = False, []
     app.later_exit = after.append
-    if system.WINDOWS and not here and app.state.get("own_window") and not os.environ.get("WRA1TH_QUIET") and system.own_window([f"--at={os.getcwd()}", "menu", *words, *paths] + (["--quick"] if days else []) + ([f"--stats={stats}"] if stats else [])):
-        return 0
     app.status_bar = StatusBar(app)
     if locking:
         app.later.append(lambda: show(app))

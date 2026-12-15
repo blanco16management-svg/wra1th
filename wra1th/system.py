@@ -144,33 +144,12 @@ def trash(paths):
 
 # ═══════════════════════════════════════ the WRA1TH window on Windows ═══════════════════════════════════════
 
-PROFILE_ID = "{7d3f5a52-6c1b-4b0e-9a6e-3f0d5c9e1a77}"
-
-
 def profile_file():
     return Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "Windows Terminal" / "Fragments" / "WRA1TH" / "wra1th.json"
 
 
 def has_profile():
     return WINDOWS and profile_file().is_file()
-
-
-def add_profile(command):
-    """A see-through profile of its own in Windows Terminal. The person's settings file isn't changed."""
-    import json
-    f = profile_file()
-    text = json.dumps({"profiles": [{"guid": PROFILE_ID, "name": "WRA1TH", "commandline": command, "opacity": 50, "useAcrylic": True, "useAcrylicInTabRow": True, "startingDirectory": "%USERPROFILE%",
-                                     "background": "#191D27", "foreground": "#EBE5E7", "cursorColor": "#FF3B4E", "selectionBackground": "#5A0F1C", "padding": "10", "scrollbarState": "hidden", "font": {"size": 11}}]}, indent=1)
-    try:
-        if f.is_file() and f.read_text(encoding="utf-8") == text:
-            return True
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(text, encoding="utf-8")
-        for s in Path(os.environ.get("LOCALAPPDATA", "")).glob("Packages/Microsoft.WindowsTerminal*/LocalState/settings.json"):
-            os.utime(s)  # a running Windows Terminal looks for new profiles when the date of this file changes
-        return True
-    except OSError:
-        return False
 
 
 def remove_profile():
@@ -280,8 +259,6 @@ def leave(closing=False):
             f.unlink()
         except OSError:
             return  # another window is still open
-    if (ONCE / "profile").exists():
-        remove_profile()
     subprocess.Popen(f'cmd /d /c "for /l %i in (1,1,20) do @(if exist "{ONCE}" (ping -n 2 127.0.0.1 >nul & rd /s /q "{ONCE}" 2>nul))"', cwd=os.environ.get("SystemRoot", "C:\\"),
                      creationflags=0x08000000 | 0x00000200, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -307,30 +284,4 @@ def take_console():
         sys.stderr = open(2, "w", encoding="utf-8", errors="replace", buffering=1, closefd=False)
         return sys.stdin.isatty() and sys.stdout.isatty()
     except (OSError, ValueError):
-        return False
-
-
-def new_window(args):
-    """A plain new console window, for when this one only shows text and can't be typed in (like PowerShell ISE)."""
-    try:
-        subprocess.Popen(command(["--here", *args]), creationflags=subprocess.CREATE_NEW_CONSOLE, close_fds=True)
-        return True
-    except OSError:
-        return False
-
-
-def own_window(args):
-    """Opens WRA1TH in a window of its own, with the see-through profile. False when this computer has no Windows Terminal."""
-    import shutil
-    wt = shutil.which("wt")
-    if not wt:
-        return False
-    if not has_profile() and add_profile(subprocess.list2cmdline(command(["--here"]))):
-        if ONCE:
-            (ONCE / "profile").touch()  # so it's removed again
-        time.sleep(1.2)  # a Windows Terminal that's open already needs a moment to notice it
-    try:
-        subprocess.Popen([wt, "-w", "new", "new-tab", *(["-p", "WRA1TH"] if has_profile() else []), "--title", "WRA1TH", *(x.replace(";", "\\;") for x in command(["--here", *args]))], close_fds=True)  # a ; would start a second tab
-        return True
-    except OSError:
         return False

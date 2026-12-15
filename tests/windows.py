@@ -1,5 +1,4 @@
 """Things only a real Windows can answer: the clipboard, the new readers, the see-through profile."""
-import json
 import os
 import sys
 import shutil
@@ -31,36 +30,6 @@ for tool, least in (("startup", 50), ("connections", 1), ("antivirus", 0), ("log
         print(f"{tool}: {e}")
         assert not least, tool
 print("Windows Terminal:", shutil.which("wt") or "not on this computer")
-assert system.add_profile("main.py --here")
-data = json.loads(system.profile_file().read_text(encoding="utf-8"))["profiles"][0]
-assert data["name"] == "WRA1TH" and data["opacity"] < 100 and system.has_profile()
-system.remove_profile()
-assert not system.has_profile()
-if shutil.which("wt"):  # WRA1TH opens in its own window, with its own profile
-    from commands import Store  # noqa: E402
-    out = Path(os.environ["WRA1TH_HOME"]) / "profile.txt"
-    Store().put({"name": "profile", "cmd": f'echo %WT_PROFILE_ID%> "{out}"'})
-    assert system.own_window(["run", "profile"])
-    end = time.time() + 40
-    while not (out.exists() and out.read_text().strip()) and time.time() < end:
-        time.sleep(0.5)
-    said = out.read_text().strip() if out.exists() else "it never ran"
-    print("opened with profile", said)
-    assert said.lower() == system.PROFILE_ID.lower(), said
-    started, was = Path(os.environ["WRA1TH_HOME"]) / "Mapp; med å", os.getcwd()  # it remembers the folder it was started from
-    started.mkdir()
-    os.chdir(started)
-    Store().put({"name": "where", "folder": ".", "cmd": f'cd > "{out}2"'})
-    assert system.own_window([f"--at={started}", "run", "where"])
-    os.chdir(was)
-    end = time.time() + 40
-    while not Path(f"{out}2").exists() and time.time() < end:
-        time.sleep(0.5)
-    time.sleep(1)
-    said = Path(f"{out}2").read_bytes() if Path(f"{out}2").exists() else b"it never ran"
-    print("started in", said)
-    assert b"Mapp; med" in said, said
-    system.remove_profile()
 for shell, cmd in (("cmd", 'echo hello> "{}"'), ("powershell", "Set-Content -LiteralPath '{}' -Value hello")):  # a saved command really runs in its own window
     out = Path(os.environ["WRA1TH_HOME"]) / f"{shell} out.txt"
     good, why = terminals.launch(cmd.format(out), f"Test & {shell}", os.environ["WRA1TH_HOME"], shell)

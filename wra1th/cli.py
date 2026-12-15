@@ -1004,6 +1004,9 @@ def main(argv):
             return help_(argv[1:])
         if first in ("-v", "--version", "-version"):
             return version([], None)
+        if first == "easy" or re.fullmatch(r"[0-9]", first) and not os.path.exists(first):
+            import easy
+            return easy.numbers(argv[first == "easy":])
         there = os.path.exists(X.one_path(argv[0]))
         if first in DO and first in ("run", "commands", "command", "ssh", "connect"):  # what comes after these is yours, dashes and all
             rest = [a for a in argv[1:] if a not in ("--yes", "--json")]
