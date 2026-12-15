@@ -61,7 +61,7 @@ for shell, cmd in (("cmd", 'echo hello> "{}"'), ("powershell", "Set-Content -Lit
 import subprocess  # noqa: E402
 import toolbox as X  # noqa: E402
 import readers.inspect_files  # noqa: E402,F401
-box = Path(os.environ["WRAITH_HOME"]) / "box"
+box = Path(os.environ["WRAITH_HOME"]).resolve() / "box"  # the long name, not RUNNER~1
 box.mkdir()
 child = subprocess.Popen([sys.executable, "-c", "import socket,time\ns=socket.socket();s.bind(('127.0.0.1',0));s.listen();print(s.getsockname()[1],flush=True)\ntime.sleep(600)"], stdout=subprocess.PIPE, text=True)
 port = int(child.stdout.readline())
@@ -85,10 +85,10 @@ scan = X.Scan(box)
 scan.walk()
 print("disk:", scan.sizes[str(box)], [r["name"] for r in scan.listing(str(box))])
 assert scan.sizes[str(box)][1] == 3 and scan.sizes[str(box)][0] >= 4_000_000 and scan.listing(str(box))[0]["name"] == "big.bin"
-whole = X.Scan(os.environ["ProgramFiles"])
+whole = X.Scan(os.environ["ProgramFiles(x86)"])
 began = time.time()
 whole.walk()
-print(f"Program Files: {whole.sizes[whole.root]} in {time.time() - began:.0f} s, {whole.denied} denied")
+print(f"Program Files (x86): {whole.sizes[whole.root]} in {time.time() - began:.0f} s, {whole.denied} denied")
 assert whole.sizes[whole.root][1] > 1000
 assert X.off_limits(r"C:\Windows\System32") and X.off_limits(os.path.expanduser("~")) and not X.off_limits(str(box / "big.bin"))
 print("recycle bin holds", X.bin_room(box))

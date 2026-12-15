@@ -482,9 +482,10 @@ class Scan:
         return st.st_dev == self.dev and not getattr(st, "st_flags", 0) & 0x40000000
 
     def walk(self):
-        stack = [self.root]
+        stack, system_root = [self.root], os.environ.get("SystemRoot", "C:\\Windows").lower()
         while stack and not self.halt:
             folder, size, n = stack.pop(), 0, 0
+            shared = WINDOWS and folder.lower().startswith(system_root)  # Windows gives its own files several names, other folders hardly ever
             try:
                 with os.scandir(folder) as entries:
                     for e in entries:
@@ -499,7 +500,7 @@ class Scan:
                                 continue
                             if stat.S_ISLNK(st.st_mode):
                                 continue
-                            if WINDOWS and st.st_size > 65536:  # only the slower question tells how many names a file has
+                            if shared and st.st_size > 65536:  # only a much slower question tells how many names a file has
                                 st = os.lstat(e.path)
                         except OSError:
                             self.denied += 1
