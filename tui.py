@@ -1881,6 +1881,8 @@ class App:
         self.exit = None
         self._toast = None
         self.term = None
+        self.status_bar = None  # (width) -> (line at the very bottom, codes for the window title)
+        self._title, self._minute = "", 0
         self.size = (80, 24)
         self.hits = {}
         self.reload_hooks = []  # things to refresh on ctrl-r (e.g. project list)
@@ -1998,13 +2000,21 @@ class App:
     def draw(self):
         w, h = self.size
         self.hits = {}
+        bar, title = self.status_bar(w) if self.status_bar and w >= 50 and h >= 16 else ("", "")
+        h -= bool(bar)
         if w < 50 or h < 15:
             msg = "Make the window a little bigger ↗"
             lines = [""] * (h // 2) + [" " * max(0, (w - vlen(msg)) // 2) + muted(msg)]
         else:
             lines = self.stack[-1].render(w, h)
         lines = (lines + [""] * h)[:h]
+        if bar:
+            lines.append(bar)
+            h += 1
         out = ["\x1b[?2026h\x1b[H"]
+        if title != self._title:  # window title, and the progress on the taskbar icon
+            out.append(title)
+            self._title = title
         for i, ln in enumerate(lines):
             out.append("\x1b[0m" + BG_OFF + FG_OFF + fit(ln, w, pad=False) + "\x1b[0m" + BG_OFF + "\x1b[K")
             if i < h - 1:
@@ -2048,6 +2058,8 @@ class App:
             self.stack[-1].tick()
             if not self.running:
                 break
+            if self.status_bar and int(time.time() // 60) != self._minute:
+                self._minute, self.dirty = int(time.time() // 60), True
             if self.dirty or self.busy():
                 self.draw()
                 self.dirty = False

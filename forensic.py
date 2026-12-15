@@ -749,6 +749,39 @@ def setup_screen(app):
         Action("[~]", "TURN THE ANIMATION " + ("ON" if app.state.get("still") else "OFF"), still, "the glitch in the banner")])
 
 
+class StatusBar:
+    """The line at the very bottom on Windows: what it's doing, which PC, which rights, free space, time."""
+
+    BACK, HOT = tui.rgb("3a0810"), tui.rgb("c40d27")
+
+    def __init__(self, app):
+        self.app, self.name = app, system.computer()
+        self.rights = "ADMINISTRATOR" if system.is_admin() else "NO ADMIN RIGHTS"
+        self.disk = system.this_pc() or Path("/")
+
+    def __call__(self, w):
+        top = self.app.stack[-1]
+        busy = isinstance(top, Work) and not top.over
+        if busy:
+            n = int(top.at * 12)
+            sec = int(time.time() - top.began)
+            state = f" {top.title} {top.at * 100:3.0f}% {'█' * n}{'░' * (12 - n)} {sec // 60}:{sec % 60:02d} "
+            codes = f"\x1b]0;Forensic: {top.at * 100:.0f}%\x07\x1b]9;4;1;{int(top.at * 100)}\x07"
+        else:
+            state = " PROBLEM " if isinstance(top, Work) and top.error else " SCAN COMPLETE " if isinstance(top, ScanDone) else " READY "
+            codes = "\x1b]0;Forensic\x07\x1b]9;4;0;0\x07"
+        try:
+            free = f"{human_size(shutil.disk_usage(self.disk).free)} free"
+        except OSError:
+            free = ""
+        left, right = [self.name, self.rights], [x for x in (free, time.strftime("%H:%M")) if x]
+        while left and len(state) + sum(len(x) + 3 for x in left + right) + 2 > w:  # narrow window
+            left.pop(0)
+        a, z = "".join(f" {x} │" for x in left), "│".join(f" {x} " for x in right)
+        gap = " " * max(0, w - len(state) - len(a) - len(z))
+        return tui.bg(self.HOT) + tui.fg((255, 255, 255)) + state + tui.bg(self.BACK) + tui.fg(tui.INK) + a + gap + z, codes
+
+
 # ═══════════════════════════════════════ start ═══════════════════════════════════════
 
 def find_tool(word):
@@ -781,6 +814,8 @@ def main(argv):
     os.chmod(tui.STATE_DIR, 0o700)
     app = App()
     app.after_load = None
+    if system.WINDOWS or os.environ.get("FORENSIC_BAR"):
+        app.status_bar = StatusBar(app)
     paths = [a for a in argv if os.path.exists(os.path.expanduser(a))]
     words = [a for a in argv if a not in paths]
     tool = find_tool(words[0]) if words else None

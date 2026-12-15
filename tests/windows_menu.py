@@ -47,10 +47,13 @@ clip = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Clipboard"],
 p.write("\x1b[D")
 show("back", 2)
 p.write("1")
+working = show("working", 60, "FULL SCAN  ")
 done = show("scan", 420, "SCAN COMPLETE")
 p.write("q")
 time.sleep(2)
 assert "READY TO SCAN" in home, "no menu"
+assert "READY" in home.split("\n")[-1] and "ADMIN" in home.split("\n")[-1], "status bar"
+assert "%" in working.split("\n")[-1] and "SCAN" in working.split("\n")[-1], "status bar while scanning"
 assert "► [02]" in down, "arrow keys"
 assert "Copied" in info and "install.cmd" in clip and "curl.exe" in clip, f"copy: {clip!r}"
 assert "SCAN COMPLETE" in done, "scan"

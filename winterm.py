@@ -43,6 +43,7 @@ class Console:
             raise SystemExit("Forensic needs Windows 10 or newer.")
 
     def restore(self):
+        self.write("\x1b]9;4;0;0\x07")  # take the progress off the taskbar
         if self.old:
             k.SetConsoleMode(self.hin, self.old[0])
             k.SetConsoleMode(self.hout, self.old[1])

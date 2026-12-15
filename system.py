@@ -4,7 +4,6 @@ from __future__ import annotations
 import os
 import platform
 import plistlib
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -17,7 +16,7 @@ def is_device(path):
 
 
 def computer():
-    return re.sub(r"\.(local|lan|home)$", "", platform.node()) or "computer"
+    return platform.node().split(".")[0] or "computer"
 
 
 def this_pc():
