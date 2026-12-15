@@ -6,7 +6,7 @@ import threading
 import system
 import tui
 from readers import pack
-from tui import Action, ActionScreen, Body, Col, Flow, ListScreen, Menu, Screen, Step, T, accent, b, chrome, confirm, faint, fit, item, move_to_trash, muted, section
+from tui import Action, ActionScreen, Body, Col, Flow, ListScreen, Menu, Screen, Step, accent, b, chrome, confirm, faint, fit, item, move_to_trash, muted, section
 
 
 def size_of(app):

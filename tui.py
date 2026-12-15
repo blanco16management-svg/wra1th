@@ -77,6 +77,12 @@ def fg(col):
     return f"\x1b[38;2;{r};{g};{b_}m" if TRUECOLOR else f"\x1b[38;5;{_to256(r, g, b_)}m"
 
 
+def bg(col):
+    """Only for the soft bar on the row you're on. Nothing else may be painted."""
+    r, g, b_ = col
+    return f"\x1b[48;2;{r};{g};{b_}m" if TRUECOLOR else f"\x1b[48;5;{_to256(r, g, b_)}m"
+
+
 def rgb(h):
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
@@ -95,6 +101,7 @@ def gradient_at(stops, t):
 BLACK, INK = rgb("070507"), rgb("ebe5e7")
 FG_OFF, BG_OFF = "\x1b[39m", "\x1b[49m"  # the terminal's own colours: the background is never painted, so it stays see-through
 BOLD, BOLD_OFF = "\x1b[1m", "\x1b[22m"
+INV, INV_OFF = "\x1b[7m", "\x1b[27m"
 UNDER, UNDER_OFF = "\x1b[4m", "\x1b[24m"
 SOFT_RESET = "\x1b[22;23;24;27m" + FG_OFF  # everything except the background
 
@@ -106,12 +113,12 @@ class Theme:
         self.dark = dark
         if dark:
             self.grad = [rgb("ffffff"), rgb("ff5a69"), rgb("d40f2b")]
-            self.accent, self.muted, self.faint = rgb("ff3b4e"), rgb("b5a9ae"), rgb("75636a")
+            self.accent, self.muted, self.faint, self.sel = rgb("ff3b4e"), rgb("b5a9ae"), rgb("75636a"), rgb("3d1c24")
             self.green, self.yellow, self.red, self.blue = rgb("f4eff1"), rgb("ffb224"), rgb("ffb224"), rgb("c9bfc3")
             self.cyan, self.pink, self.orange, self.glow = rgb("6fb7c4"), rgb("ff7d8a"), rgb("ff8a4c"), rgb("ffffff")
         else:
             self.grad = [rgb("3a0810"), rgb("c40d27"), rgb("ff3347")]
-            self.accent, self.muted, self.faint = rgb("c40d27"), rgb("6b5a60"), rgb("a8989d")
+            self.accent, self.muted, self.faint, self.sel = rgb("c40d27"), rgb("6b5a60"), rgb("a8989d"), rgb("ffe7ea")
             self.green, self.yellow, self.red, self.blue = rgb("1d1417"), rgb("9a5b00"), rgb("9a5b00"), rgb("4c4146")
             self.cyan, self.pink, self.orange, self.glow = rgb("1b6f7d"), rgb("b3263a"), rgb("a8480f"), rgb("000000")
 
@@ -734,8 +741,16 @@ class Body(list):
         return self
 
 
+@lru_cache(maxsize=16)
+def _glow(w, dark):
+    n, out = max(0, w - 2), []
+    for i in range(0, n, 3):  # red that cools down along the line
+        out.append(fg(gradient_at([T.accent, mix(T.accent, T.faint, 0.6), T.faint, T.faint], i / max(1, n))) + "─" * min(3, n - i))
+    return " " + "".join(out) + FG_OFF
+
+
 def rule(w):
-    return " " + faint("─" * max(0, w - 2))
+    return _glow(w, T.dark)
 
 
 # Footer hints you can click: shown key -> key sent to the screen
@@ -896,10 +911,10 @@ class Menu:
             gap = " " * max(2, label_w - vlen(label))
             badge = it.get("badge", "")
             if i == self.sel:
-                text = " " + accent("❯") + " " + (c(icon, icol) + "  " if icon else "") + b(accent(label)) + gap + hint
+                text = " " + accent("❯") + " " + (c(icon, icol) + "  " if icon else "") + b(label) + gap + muted(hint)
                 if badge:
                     text = beside(text, badge, w - indent - 4)
-                line = " " * indent + fit(text, w - indent - 2, pad=False)
+                line = " " * indent + bg(T.sel) + fit(text, w - indent - 2) + BG_OFF
             else:
                 text = "   " + ((c(icon, icol) if it.get("color") else muted(icon)) + "  " if icon else "") + label + gap + muted(hint)
                 if badge:
@@ -1216,7 +1231,7 @@ class ListScreen(Screen):
             except Exception:
                 pass
         if self.filterable:
-            cursor = accent("▏")
+            cursor = INV + " " + INV_OFF
             if self.q:
                 body.add("   " + accent("⌕") + "  " + self.q + cursor)
             else:
@@ -1261,9 +1276,7 @@ class ListScreen(Screen):
                 if self.side:
                     cells[-1] = fit(str(cols[-1].get(it)), widths[-1] - 5) + "  " + (accent("···") if selected else faint("···"))
                 text = " " + (accent("❯") if selected else " ") + " " + mark + "  ".join(cells)
-                text = fit(text, lw, pad=False)
-                if selected:  # red letters and an arrow, nothing painted behind them
-                    text = b(accent(strip_ansi(text)))
+                text = bg(T.sel) + fit(text, lw) + BG_OFF if selected else fit(text, lw, pad=False)
                 if self.checkable:
                     lines.append((text, lambda it=it: (self.toggle(it), setattr(self, "sel_id", self.ident(it)))))
                 else:
@@ -1730,9 +1743,9 @@ class Flow(Screen):
         if s.kind == "text":
             if not self.buf:
                 ph = s.placeholder or " "
-                return [(accent(UNDER + ph[0] + UNDER_OFF) + muted(ph[1:]), None)]
+                return [(INV + ph[0] + INV_OFF + muted(ph[1:]), None)]
             at = self.buf[self.cur] if self.cur < len(self.buf) else " "
-            return [(self.buf[:self.cur] + accent(UNDER + at + UNDER_OFF) + self.buf[self.cur + 1:], None)]
+            return [(self.buf[:self.cur] + INV + at + INV_OFF + self.buf[self.cur + 1:], None)]
         if s.kind == "select":
             out = []
             start = max(0, min(self.osel - room // 2, len(self.opts) - room))

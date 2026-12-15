@@ -12,8 +12,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ["WRAITH_HOME"] = tempfile.mkdtemp(prefix="wraith-test-")
 from readers import case as C, pack, page, rules, scanfile as S  # noqa: E402
 
-for f in [*Path(__file__).resolve().parent.parent.glob("*.py"), *Path(__file__).resolve().parent.parent.glob("install.*")]:  # see-through: no background colour, ever
-    assert not re.search(r"\[48;|\[7m|\[4[0-7]m|\[10[0-7]m|;48;|BackgroundColor", f.read_text(encoding="utf-8")), f"{f.name} paints a background"
+here = Path(__file__).resolve().parent.parent
+for f in [*here.glob("*.py"), *here.glob("install.*")]:  # see-through: only the row you're on and the text cursor have something behind them
+    n = len(re.findall(r"\[48;|\[7m|\[4[0-7]m|\[10[0-7]m|BackgroundColor|[^a-z_]bg\(", f.read_text(encoding="utf-8")))
+    assert n <= {"tui.py": 6, "install.ps1": 1}.get(f.name, 0), f"{f.name} paints a background"
 ids = {t.id for t in C.TOOLS} | {"scan"}
 with tempfile.TemporaryDirectory() as d:
     f = Path(d) / "History"
