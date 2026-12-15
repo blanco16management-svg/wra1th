@@ -1,6 +1,6 @@
 # WRAITH
 
-Sees what happened on a Windows PC, and keeps the things you do every day one click away. Everything runs in the terminal, nothing is sent anywhere, and scanning only ever reads.
+Sees what happened on a Windows PC, and keeps the things you do every day one click away. Everything runs in the terminal. A scan only reads, and it stays on your computer. Only the toolbox goes online, and only when you pick something that has to, like the speed test.
 
 ## Start it
 

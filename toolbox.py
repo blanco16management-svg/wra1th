@@ -431,7 +431,7 @@ class Ports(Later, ListScreen):
     def __init__(self, app):
         super().__init__(app, ["TOOLBOX", "PORTS"], [
             Col("PORT", lambda r: b(str(r["port"])), 6, ">"), Col("PROGRAM", lambda r: r["name"], 26), Col("WHO CAN REACH IT", lambda r: muted(r["reach"]) if r["reach"].startswith("only") else c(r["reach"], T.yellow), 25),
-            Col("OFTEN USED FOR", lambda r: muted(USUAL.get(r["port"], ""))), Col("NUMBER", lambda r: faint(str(r["pid"])), 13)],
+            Col("OFTEN USED FOR", lambda r: muted(USUAL.get(r["port"], "")))],  # the number is on the next screen
             ports, ident=lambda r: (r["pid"], r["port"]), refresh=5, on_open=self.manage, side=self.manage, loading="Looking for open ports…", empty="No program is waiting for connections.",
             summary=lambda _: [muted("Programs that wait for others to connect. ") + muted("A firewall can still keep the network out." if WINDOWS else "Programs that belong to macOS itself aren't listed.")])
 
