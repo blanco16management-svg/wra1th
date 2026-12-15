@@ -78,7 +78,7 @@
         if (-not $talk) { return }
         $n = [Math]::Max(10, [Math]::Min(34, (Wide) - 62))
         if ($part -lt 0) {  # nobody said how big it is: smoke that drifts along
-            $t = [int]([DateTime]::Now.Ticks / 600000)
+            $t = [int][Math]::Floor(([DateTime]::Now.TimeOfDay.TotalMilliseconds) / 60)
             $b = -join (0..($n - 1) | ForEach-Object { $q = ($t - $_) % 12; if ($q -lt 0) { $q += 12 }; if ($q -lt 2) { [char]0x2593 } elseif ($q -lt 4) { [char]0x2592 } elseif ($q -lt 6) { [char]0x2591 } else { ' ' } })
         } else {
             $full = [int][Math]::Floor($part * $n)

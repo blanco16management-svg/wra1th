@@ -36,6 +36,18 @@ data = json.loads(system.profile_file().read_text(encoding="utf-8"))["profiles"]
 assert data["name"] == "WRAITH" and data["opacity"] < 100 and system.has_profile()
 system.remove_profile()
 assert not system.has_profile()
+if shutil.which("wt"):  # WRAITH opens in its own window, with its own profile
+    from commands import Store  # noqa: E402
+    out = Path(os.environ["WRAITH_HOME"]) / "profile.txt"
+    Store().put({"name": "profile", "cmd": f'echo %WT_PROFILE_ID%> "{out}"'})
+    assert system.own_window(["run", "profile"])
+    end = time.time() + 40
+    while not (out.exists() and out.read_text().strip()) and time.time() < end:
+        time.sleep(0.5)
+    said = out.read_text().strip() if out.exists() else "it never ran"
+    print("opened with profile", said)
+    assert said.lower() == system.PROFILE_ID.lower(), said
+    system.remove_profile()
 for shell, cmd in (("cmd", 'echo hello> "{}"'), ("powershell", "Set-Content -LiteralPath '{}' -Value hello")):  # a saved command really runs in its own window
     out = Path(os.environ["WRAITH_HOME"]) / f"{shell} out.txt"
     good, why = terminals.launch(cmd.format(out), f"Test & {shell}", os.environ["WRAITH_HOME"], shell)
