@@ -8,41 +8,76 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: /usr/bin/python3 tests/check.py
+      - run: /usr/bin/python3 tests/pack.py
+      - name: Install with the one line
+        run: |
+          WRAITH_REPO=${{ github.repository }} WRAITH_REF=${{ github.sha }} sh install.sh --quiet
+          ~/.local/bin/wraith --version
+          ~/.local/bin/forensic --version
   windows:
     runs-on: windows-latest
+    timeout-minutes: 40
     env:
-      FORENSIC_OWN_PYTHON: "1"
-      FORENSIC_QUIET: "1"
+      WRAITH_OWN_PYTHON: "1"
+      WRAITH_QUIET: "1"
+      WRAITH_REPO: ${{ github.repository }}
+      WRAITH_REF: ${{ github.sha }}
+      RAW: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
-      - name: Install with the one line from the README
-        shell: cmd
-        run: curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/install.cmd -o "%TEMP%\f.cmd" && "%TEMP%\f.cmd" --quiet
+      - name: Install from PowerShell
+        shell: powershell
+        run: |
+          $env:WRAITH_MODE = 'update'
+          irm "$env:RAW/install.ps1" | iex
+          if (-not (Test-Path "$env:LOCALAPPDATA\wraith\app\wraith.py")) { throw 'not installed' }
       - name: Commands
         shell: cmd
         run: |
           set "PATH=%LOCALAPPDATA%\Microsoft\WindowsApps;%PATH%"
-          call forensic --version
-          call forensic tools
-          "%LOCALAPPDATA%\forensic\python\tools\python.exe" -X utf8 tests\check.py
+          call wraith --version || exit /b 1
+          call forensic --version || exit /b 1
+          call wraith tools || exit /b 1
+      - name: Checks
+        shell: powershell
+        run: |
+          $py = "$env:LOCALAPPDATA\wraith\python\tools\python.exe"
+          foreach ($t in 'check', 'pack', 'windows') { & $py -X utf8 "tests\$t.py"; if ($LASTEXITCODE) { throw "tests\$t.py" } }
       - name: Scan this PC
         shell: cmd
         run: |
           set "PATH=%LOCALAPPDATA%\Microsoft\WindowsApps;%PATH%"
-          call forensic scan
-          dir "%USERPROFILE%\Desktop\*.forensic"
+          call wraith scan || exit /b 1
+          dir "%USERPROFILE%\Desktop\*.wraith" || exit /b 1
+          call wraith scan --quick || exit /b 1
       - name: The menu
         shell: cmd
         run: |
           python -m pip install -q pywinpty pyte
-          python -X utf8 tests\windows_menu.py cmd /c "%LOCALAPPDATA%\Microsoft\WindowsApps\forensic.cmd"
-      - name: Update
+          python -X utf8 tests\windows_menu.py menu cmd /c "%LOCALAPPDATA%\Microsoft\WindowsApps\wraith.cmd"
+      - name: Update the way older versions do
         shell: cmd
-        run: call "%LOCALAPPDATA%\Microsoft\WindowsApps\forensic.cmd" update
-      - name: PowerShell line, in a folder with spaces
+        run: |
+          curl -fsSL "%RAW%/install.cmd" -o "%TEMP%\forensic-install.cmd" || exit /b 1
+          call "%TEMP%\forensic-install.cmd" --quiet || exit /b 1
+          call "%LOCALAPPDATA%\Microsoft\WindowsApps\wraith.cmd" --version
+      - name: Run once, in a folder with spaces and letters
         shell: powershell
         run: |
-          $env:LOCALAPPDATA = "$env:RUNNER_TEMP\Some i Name\Local"; $env:TEMP = "$env:RUNNER_TEMP\Some i Name\Temp"
-          mkdir $env:LOCALAPPDATA, $env:TEMP | Out-Null
-          'curl.exe -fsSL https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/install.cmd -o "$env:TEMP\f.cmd"; & "$env:TEMP\f.cmd"' | Set-Content line.ps1
-          python -X utf8 tests\windows_menu.py powershell -NoProfile -ExecutionPolicy Bypass -File line.ps1
+          $env:HAD_WRAITH = '1'
+          $env:TEMP = "$env:RUNNER_TEMP\Some å Name"; $env:TMP = $env:TEMP
+          mkdir $env:TEMP | Out-Null
+          python -X utf8 tests\windows_menu.py once powershell -NoProfile -ExecutionPolicy Bypass -Command "irm $env:RAW/install.ps1 | iex"
+          if ($LASTEXITCODE) { throw 'run once' }
+      - name: PowerShell 7
+        shell: pwsh
+        run: |
+          $env:WRAITH_MODE = 'update'
+          irm "$env:RAW/install.ps1" | iex
+          if ($LASTEXITCODE) { throw 'pwsh' }
+      - name: Uninstall
+        shell: powershell
+        run: |
+          & "$env:LOCALAPPDATA\Microsoft\WindowsApps\wraith.cmd" uninstall
+          Start-Sleep 12
+          if (Test-Path "$env:LOCALAPPDATA\wraith\app") { throw 'still there' }

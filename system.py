@@ -6,6 +6,7 @@ import platform
 import plistlib
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 WINDOWS = os.name == "nt"
@@ -35,12 +36,18 @@ def is_admin():
     return bool(ctypes.windll.shell32.IsUserAnAdmin())
 
 
+def command(args=()):
+    return [sys.executable, "-X", "utf8", str(Path(__file__).with_name("wraith.py")), *args]
+
+
 def restart_as_admin(args):
     """Windows asks for permission and opens a new window. True when the answer was yes."""
-    import ctypes
-    script = str(Path(__file__).with_name("forensic.py"))
-    line = subprocess.list2cmdline(["-X", "utf8", script, *args])
-    return ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, line, None, 1) > 32
+    import shutil
+    line = command(["--here", *args])
+    wt = shutil.which("wt")
+    if wt:
+        line = [wt, "-w", "new", "new-tab", *(["-p", "WRAITH"] if has_profile() else []), "--title", "WRAITH", *line]
+    return run_as_admin(line[0], line[1:])
 
 
 def desktop():
@@ -128,3 +135,161 @@ def trash(paths):
     op = Op(None, 3, ctypes.cast(names, wintypes.LPCWSTR), None, 0x40 | 0x10 | 0x4 | 0x400, False, None, None)
     code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
     return code == 0, "" if code == 0 else "Windows couldn't move it to the Recycle Bin"
+
+
+# ═══════════════════════════════════════ the WRAITH window on Windows ═══════════════════════════════════════
+
+PROFILE_ID = "{7d3f5a52-6c1b-4b0e-9a6e-3f0d5c9e1a77}"
+
+
+def profile_file():
+    return Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "Windows Terminal" / "Fragments" / "WRAITH" / "wraith.json"
+
+
+def has_profile():
+    return WINDOWS and profile_file().is_file()
+
+
+def add_profile(command):
+    """A see-through profile of its own in Windows Terminal. The person's settings file isn't changed."""
+    import json
+    f = profile_file()
+    text = json.dumps({"profiles": [{"guid": PROFILE_ID, "name": "WRAITH", "commandline": command, "opacity": 72, "useAcrylic": True, "useAcrylicInTabRow": True, "startingDirectory": "%USERPROFILE%",
+                                     "background": "#0B0709", "foreground": "#EBE5E7", "cursorColor": "#FF3B4E", "selectionBackground": "#5A0F1C", "padding": "10", "scrollbarState": "hidden", "font": {"size": 11}}]}, indent=1)
+    try:
+        if f.is_file() and f.read_text(encoding="utf-8") == text:
+            return True
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text, encoding="utf-8")
+        for s in Path(os.environ.get("LOCALAPPDATA", "")).glob("Packages/Microsoft.WindowsTerminal*/LocalState/settings.json"):
+            os.utime(s)  # a running Windows Terminal looks for new profiles when the date of this file changes
+        return True
+    except OSError:
+        return False
+
+
+def remove_profile():
+    import shutil
+    shutil.rmtree(profile_file().parent, ignore_errors=True)
+
+
+def run_as_admin(program, args):
+    import ctypes
+    return ctypes.windll.shell32.ShellExecuteW(None, "runas", program, subprocess.list2cmdline(args), None, 1) > 32
+
+
+def glass(on=True):
+    """The old console window can be made see-through as a whole. Windows Terminal uses the profile instead."""
+    import ctypes
+    u, hwnd = ctypes.windll.user32, ctypes.windll.kernel32.GetConsoleWindow()
+    if not hwnd or os.environ.get("WT_SESSION"):
+        return
+    style = u.GetWindowLongW(hwnd, -20)
+    if on:
+        u.SetWindowLongW(hwnd, -20, style | 0x80000)
+        u.SetLayeredWindowAttributes(hwnd, 0, 222, 2)
+    else:
+        u.SetLayeredWindowAttributes(hwnd, 0, 255, 2)
+
+
+# ═══════════════════════════════════════ the clipboard on Windows ═══════════════════════════════════════
+
+def clipboard():
+    import ctypes
+    from ctypes import wintypes
+    u, k = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("kernel32", use_last_error=True)
+    k.GlobalAlloc.restype = k.GlobalLock.restype = u.GetClipboardData.restype = u.SetClipboardData.restype = ctypes.c_void_p
+    k.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+    k.GlobalLock.argtypes = k.GlobalUnlock.argtypes = k.GlobalFree.argtypes = [ctypes.c_void_p]
+    u.SetClipboardData.argtypes = [wintypes.UINT, ctypes.c_void_p]
+    for _ in range(20):  # another program can have it open for a moment
+        if u.OpenClipboard(None):
+            return u, k
+        time.sleep(0.05)
+    return None, None
+
+
+def copy(text):
+    import ctypes
+    u, k = clipboard()
+    if not u:
+        return False
+    try:
+        data = text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-16-le", "replace") + b"\0\0"
+        u.EmptyClipboard()
+        block = k.GlobalAlloc(2, len(data))
+        at = block and k.GlobalLock(block)
+        if not at:
+            return False
+        ctypes.memmove(at, data, len(data))
+        k.GlobalUnlock(block)
+        if u.SetClipboardData(13, block):
+            return True
+        k.GlobalFree(block)
+        return False
+    finally:
+        u.CloseClipboard()
+
+
+def paste():
+    import ctypes
+    u, k = clipboard()
+    if not u:
+        return ""
+    try:
+        block = u.GetClipboardData(13)
+        at = block and k.GlobalLock(block)
+        if not at:
+            return ""
+        text = ctypes.wstring_at(at)
+        k.GlobalUnlock(block)
+        return text.replace("\r\n", "\n")
+    finally:
+        u.CloseClipboard()
+
+
+# ═══════════════════════════════════════ run once, then leave nothing behind ═══════════════════════════════════════
+
+HERE = Path(__file__).resolve().parent
+ONCE = HERE.parent if (HERE / ".once").exists() else None  # the temporary folder of a copy that removes itself
+_open = []
+
+
+def stay():
+    """Says that this window still uses the temporary folder. Windows doesn't let anybody delete a file that's open."""
+    if ONCE and WINDOWS:
+        _open.append(open(ONCE / f"open-{os.getpid()}", "w"))
+
+
+def leave():
+    """The last window to close removes the folder. Python can't delete itself, so a hidden command does it a moment later."""
+    if not (ONCE and WINDOWS and _open):
+        return
+    while _open:
+        _open.pop().close()
+    for f in ONCE.glob("open-*"):
+        try:
+            f.unlink()
+        except OSError:
+            return  # another window is still open
+    if (ONCE / "profile").exists():
+        remove_profile()
+    subprocess.Popen(f'cmd /d /c "for /l %i in (1,1,20) do @(if exist "{ONCE}" (ping -n 2 127.0.0.1 >nul & rd /s /q "{ONCE}" 2>nul))"', cwd=os.environ.get("SystemRoot", "C:\\"),
+                     creationflags=0x08000000 | 0x00000200, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def own_window(args):
+    """Opens WRAITH in a window of its own, with the see-through profile. False when this computer has no Windows Terminal."""
+    import shutil
+    wt = shutil.which("wt")
+    if not wt:
+        return False
+    if not has_profile() and add_profile(subprocess.list2cmdline(command(["--here"]))):
+        if ONCE:
+            (ONCE / "profile").touch()  # so it's removed again
+        time.sleep(1.2)  # a Windows Terminal that's open already needs a moment to notice it
+    try:
+        subprocess.Popen([wt, "-w", "new", "new-tab", *(["-p", "WRAITH"] if has_profile() else []), "--title", "WRAITH", *command(["--here", *args])], close_fds=True)
+        return True
+    except OSError:
+        return False

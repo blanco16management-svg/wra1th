@@ -1,5 +1,5 @@
 """
-Terminal UI toolkit for `forensic`, grown from the one in `mac`: colour, layout, keyboard + mouse input, and the reusable screens
+Terminal UI toolkit for `wraith`, grown from the one in `mac`: colour, layout, keyboard + mouse input, and the reusable screens
 (menus, lists, dashboards, question flows, live command output) every tool is built from.
 Standard library only, so it runs on the python3 that ships with macOS, and in cmd on Windows.
 """
@@ -31,7 +31,7 @@ else:
 HOME = Path.home()
 SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 BODY_TOP = 4  # frame row where a screen's body starts (blank, header, rule, blank)
-STATE_DIR = HOME / ".config" / "forensic"
+STATE_DIR = Path(os.environ.get("WRAITH_HOME") or HOME / ".config" / "wraith")  # a run-once copy keeps its things in its own folder
 
 
 # ═══════════════════════════════════════ colour ═══════════════════════════════════════
@@ -97,8 +97,8 @@ def gradient_at(stops, t):
     return mix(stops[i], stops[i + 1], seg - i)
 
 
-BLACK, INK = rgb("070507"), rgb("ebe5e7")  # the whole screen is painted, whatever the terminal's own colours are
-FG_OFF, BG_OFF = fg(INK), bg(BLACK)
+BLACK, INK = rgb("070507"), rgb("ebe5e7")
+FG_OFF, BG_OFF = "\x1b[39m", "\x1b[49m"  # the terminal's own colours: the background is never painted, so it stays see-through
 BOLD, BOLD_OFF = "\x1b[1m", "\x1b[22m"
 UNDER, UNDER_OFF = "\x1b[4m", "\x1b[24m"
 INV, INV_OFF = "\x1b[7m", "\x1b[27m"
@@ -106,16 +106,20 @@ SOFT_RESET = "\x1b[22;23;24;27m" + FG_OFF  # everything except the background
 
 
 class Theme:
-    """Black, blood red and white. Red is the accent here, so trouble is shown in amber instead."""
+    """Blood red on whatever is behind the window. Red is the accent here, so trouble is shown in amber instead."""
 
     def __init__(self, dark=True):
-        self.dark = True
-        self.grad = [rgb("ffffff"), rgb("ff5a69"), rgb("d40f2b")]
-        self.accent, self.muted, self.faint = rgb("ff3347"), rgb("a0949a"), rgb("46373c")
-        self.sel = rgb("31090f")
-        self.green, self.yellow, self.red, self.blue = rgb("f4eff1"), rgb("ffb224"), rgb("ffb224"), rgb("c9bfc3")
-        self.cyan, self.pink, self.orange = rgb("6fb7c4"), rgb("ff7d8a"), rgb("ff8a4c")
-        self.glow = rgb("ffffff")
+        self.dark = dark
+        if dark:
+            self.grad = [rgb("ffffff"), rgb("ff5a69"), rgb("d40f2b")]
+            self.accent, self.muted, self.faint, self.sel = rgb("ff3b4e"), rgb("b5a9ae"), rgb("75636a"), rgb("5a0f1c")
+            self.green, self.yellow, self.red, self.blue = rgb("f4eff1"), rgb("ffb224"), rgb("ffb224"), rgb("c9bfc3")
+            self.cyan, self.pink, self.orange, self.glow = rgb("6fb7c4"), rgb("ff7d8a"), rgb("ff8a4c"), rgb("ffffff")
+        else:
+            self.grad = [rgb("3a0810"), rgb("c40d27"), rgb("ff3347")]
+            self.accent, self.muted, self.faint, self.sel = rgb("c40d27"), rgb("6b5a60"), rgb("a8989d"), rgb("ffd3d8")
+            self.green, self.yellow, self.red, self.blue = rgb("1d1417"), rgb("9a5b00"), rgb("9a5b00"), rgb("4c4146")
+            self.cyan, self.pink, self.orange, self.glow = rgb("1b6f7d"), rgb("b3263a"), rgb("a8480f"), rgb("000000")
 
 
 T = Theme(True)
@@ -438,10 +442,18 @@ def quick_look(path):
 
 
 def copy_text(text):
+    if WINDOWS:
+        return system.copy(text)
     try:
-        return subprocess.run(["clip" if WINDOWS else "pbcopy"], input=text, text=True, timeout=5).returncode == 0
+        return subprocess.run(["pbcopy"], input=text, encoding="utf-8", timeout=20, env={**os.environ, "LC_CTYPE": "UTF-8"}).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+def paste_text():
+    if WINDOWS:
+        return system.paste()
+    return run(["pbpaste"], env={**os.environ, "LC_CTYPE": "UTF-8"})
 
 
 def terminal_app():
@@ -649,7 +661,7 @@ class Keys:
 # ═══════════════════════════════════════ state ═══════════════════════════════════════
 
 class State:
-    """Small JSON memory: recent projects, pins, tool usage. Lives in ~/.config/forensic/state.json."""
+    """Small JSON memory: recent projects, pins, tool usage. Lives in state.json in STATE_DIR."""
 
     def __init__(self, path=None):
         self.path = Path(path) if path else STATE_DIR / "state.json"
@@ -763,8 +775,8 @@ def footer(app, w, hints, row):
 
 def chrome(app, w, h, crumbs, body, hints, right=""):
     """Header (brand + breadcrumbs), body, footer with clickable key hints."""
-    head = " " + accent("▌") + b("FORENSIC")
-    app.hit(1, 0, 10, app.home)
+    head = " " + accent("░▒▓") + b("WRAITH")
+    app.hit(1, 0, 11, app.home)
     for cr in crumbs:
         head += accent("  /  ") + cr
     if right:
@@ -890,12 +902,12 @@ class Menu:
             gap = " " * max(2, label_w - vlen(label))
             badge = it.get("badge", "")
             if i == self.sel:
-                text = " " + accent("❯") + " " + c(icon, icol) + "  " + b(label) + gap + muted(hint)
+                text = " " + accent("❯") + " " + (c(icon, icol) + "  " if icon else "") + b(label) + gap + muted(hint)
                 if badge:
                     text = beside(text, badge, w - indent - 4)
                 line = " " * indent + bg(T.sel) + fit(text, w - indent - 2) + BG_OFF
             else:
-                text = "   " + (c(icon, icol) if it.get("color") else muted(icon)) + "  " + label + gap + muted(hint)
+                text = "   " + ((c(icon, icol) if it.get("color") else muted(icon)) + "  " if icon else "") + label + gap + muted(hint)
                 if badge:
                     text = beside(text, badge, w - indent - 4)
                 line = " " * indent + fit(text, w - indent - 2, pad=False)
@@ -1089,8 +1101,9 @@ class ListScreen(Screen):
 
     def __init__(self, app, crumbs, columns, load, *, ident=None, on_open=None, actions=None, detail=None,
                  summary=None, empty="Nothing here.", loading="Loading…", filterable=True, refresh=0,
-                 checkable=False, bulk=None, extra_keys=None, hints=None, search_text=None, card=None):
+                 checkable=False, bulk=None, extra_keys=None, hints=None, search_text=None, card=None, side=None):
         super().__init__(app)
+        self.side = side  # fn(item): the ··· at the end of a row
         self.crumbs, self.columns, self.load_fn = crumbs, columns, load
         self.ident = ident or (lambda it: id(it))
         self.on_open, self.actions, self.detail = on_open, actions, detail
@@ -1251,6 +1264,8 @@ class ListScreen(Screen):
                 if self.checkable:
                     mark = (accent("■") if self.ident(it) in self.checked else faint("□")) + "   "
                 selected = it is cur
+                if self.side:
+                    cells[-1] = fit(str(cols[-1].get(it)), widths[-1] - 5) + "  " + (accent("···") if selected else faint("···"))
                 text = " " + (accent("❯") if selected else " ") + " " + mark + "  ".join(cells)
                 if selected:
                     text = bg(T.sel) + fit(text, lw) + BG_OFF
@@ -1270,6 +1285,9 @@ class ListScreen(Screen):
         else:
             for text, click in lines:
                 body.add(text, click=click)
+            if self.side and vis:
+                for i, it in enumerate(vis[self.top:self.top + rows]):
+                    app.hits.setdefault(body.top + len(body) - len(lines) + i, []).insert(0, (w - 9, w, lambda it=it: (setattr(self, "sel_id", self.ident(it)), self.side(it))))
             if self.detail and cur and not wide:
                 while len(body) < h - 6 - 3:
                     body.add()
@@ -1968,7 +1986,7 @@ class App:
         term.suspend()
         try:
             print()
-            print("  \x1b[1;31mFORENSIC\x1b[0m  " + (title or "Running"))
+            print("  \x1b[1;31m░▒▓WRAITH\x1b[0m  " + (title or "Running"))
             print("  $ " + cmd)
             print()
             try:
@@ -1982,7 +2000,7 @@ class App:
                 print(f"  Finished with exit code {code}.")
             if pause:
                 try:
-                    input("  Press Return to go back to Forensic… ")
+                    input("  Press Return to go back to WRAITH… ")
                 except (EOFError, KeyboardInterrupt):
                     pass
         finally:
@@ -2003,7 +2021,7 @@ class App:
         bar, title = self.status_bar(w) if self.status_bar and w >= 50 and h >= 16 else ("", "")
         h -= bool(bar)
         if w < 50 or h < 15:
-            msg = "Make the window a little bigger ↗"
+            msg = "Make the window a little bigger"
             lines = [""] * (h // 2) + [" " * max(0, (w - vlen(msg)) // 2) + muted(msg)]
         else:
             lines = self.stack[-1].render(w, h)
@@ -2046,6 +2064,10 @@ class App:
 
     def run(self, term, screens):
         self.term = term
+        if not WINDOWS:
+            dark = term.background_is_dark()
+            if dark is not None:
+                set_theme(dark)
         for s in screens:
             self.push(s)
         keys = Keys(term.fd, term.pending)

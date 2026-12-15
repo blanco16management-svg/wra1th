@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import ctypes
-import os
 import time
 from ctypes import wintypes
 
@@ -12,7 +11,7 @@ k.CreateFileW.restype = wintypes.HANDLE
 k.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
 for _f in (k.GetConsoleMode, k.SetConsoleMode, k.ReadConsoleInputW, k.GetNumberOfConsoleInputEvents, k.WriteConsoleW, k.FlushConsoleInputBuffer):
     _f.restype = wintypes.BOOL
-GLYPHS = str.maketrans({"❯": "►", "⌕": "»", "✓": "√", "✗": "x", "↗": "", **dict(zip("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏", "|/-\\|/-\\|/"))})  # not in every Windows font
+GLYPHS = str.maketrans({"❯": "►", "⌕": "»", "✓": "√", "✗": "x", "↗": "", "★": "*", "◆": "♦", "◇": "◊", "┊": "│", **dict(zip("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏", "|/-\\|/-\\|/"))})  # not in every Windows font
 
 
 class KeyEvent(ctypes.Structure):
@@ -25,6 +24,20 @@ class Event(ctypes.Union):
 
 class Record(ctypes.Structure):
     _fields_ = [("type", wintypes.WORD), ("event", Event)]
+
+
+HANDLER = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.DWORD)
+_kept = []
+
+
+def on_close(fn):
+    """Called when somebody closes the window with the X, or when Windows shuts down."""
+    def handler(kind):
+        if kind in (2, 5, 6):
+            fn()
+        return False
+    _kept.append(HANDLER(handler))
+    k.SetConsoleCtrlHandler(_kept[-1], True)
 
 
 class Console:
@@ -40,7 +53,7 @@ class Console:
         if self.old is None:
             self.old = (self.mode(self.hin), self.mode(self.hout))
         if not k.SetConsoleMode(self.hout, 0x1 | 0x2 | 0x4 | 0x8) or not k.SetConsoleMode(self.hin, 0x200 | 0x80):
-            raise SystemExit("Forensic needs Windows 10 or newer.")
+            raise SystemExit("WRAITH needs Windows 10 or newer.")
 
     def restore(self):
         self.write("\x1b]9;4;0;0\x07")  # take the progress off the taskbar

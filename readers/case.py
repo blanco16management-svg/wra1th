@@ -24,6 +24,10 @@ TOOLS = [
     Tool("usb", "usb", "USB devices", "Sticks, disks and phones that were plugged in", "usbstor stick drive devices setupapi", "Windows and web", True),
     Tool("logins", "logins", "Logins and events", "Who signed in, failed logins, new accounts, erased logs", "evtx event log security logon rdp powershell", "Windows and web", True),
     Tool("overview", "overview", "PC overview", "Name, accounts, networks, programs and what starts by itself", "registry system software sam autostart run wifi", "Windows and web", True),
+    Tool("startup", "startup", "Starts by itself", "Services, scheduled tasks and startup folders", "persistence service task autostart startup", "Windows and web", True),
+    Tool("antivirus", "antivirus", "Antivirus", "What Windows Defender found, and what it was told to ignore", "defender virus malware threat exclusion", "Windows and web", True),
+    Tool("typed", "typed", "Commands typed", "What somebody wrote in PowerShell", "powershell history command psreadline", "Windows and web", True),
+    Tool("connections", "connections", "Open connections", "Who this PC is talking to right now", "netstat tcp live port", "Windows and web", True),
     Tool("recycle", "recycle", "Recycle Bin", "What was thrown away, from where and when", "trash bin deleted $i", "Deleted data", True),
     Tool("deleted", "deleted_files", "Deleted files", "Find and save files deleted for good, from a disk, image or file table", "recover undelete mft ntfs carve restore usnjrnl", "Deleted data", True),
     Tool("records", "deleted_records", "Deleted records", "Rows erased from databases of browsers, phones and apps", "sqlite database sms freelist wal recover", "Deleted data", True),
@@ -120,6 +124,14 @@ class Case:
             self.put("logins", count(n["evtx"], "event log"), paths)
         if hives:
             self.put("overview", ", ".join(hives), paths)
+        if g("SYSTEM", "tasks", "startup"):
+            self.put("startup", ", ".join(x for x in ("services" if n.get("SYSTEM") else "", count(n["tasks"], "task") if n.get("tasks") else "", count(n["startup"], "startup file") if n.get("startup") else "") if x), paths)
+        if g("SOFTWARE", "detections"):
+            self.put("antivirus", count(n["detections"], "record") if n.get("detections") else "settings", paths)
+        if n.get("typed"):
+            self.put("typed", count(n["typed"], "list"), paths)
+        if any(is_live(d) for d in ev.drives):
+            self.put("connections", "right now", paths)
         if n.get("recycle"):
             self.put("recycle", count(n["recycle"], "deleted item"), paths)
 
@@ -193,6 +205,7 @@ class Case:
             more["sudo"] = True
         return load(tool).run(self.inputs[tool], progress, **more)
 
-    def scan(self, progress=None, **more):
+    def scan(self, progress=None, days=None, watch=None, **more):
+        """days: only look at the last so many days. watch(tool, state, result or reason): called as each tool starts and ends."""
         from . import fullscan
-        return fullscan.run(self, progress, **more)
+        return fullscan.run(self, progress, days=days, watch=watch, **more)

@@ -1,4 +1,4 @@
-"""The .forensic file: everything a scan found, in one file. Make it on one computer, read it on another.
+"""The .wraith file: everything a scan found, in one file. Make it on one computer, read it on another.
 
 It's a ZIP with scan.json (what was scanned) and one results/….json per tool. Files can come from anybody,
 so nothing in them is trusted: the contents are checked and cleaned before they reach the screen or a page."""
@@ -14,7 +14,8 @@ from pathlib import Path
 
 from .common import CONTROL, Problem
 
-FORMAT, VERSION, EXT = "forensic-scan", 1, ".forensic"
+FORMATS, VERSION, EXT = ("wraith-scan", "forensic-scan"), 1, ".wraith"  # scans from before the new name still open
+ENDINGS = (EXT, ".forensic")
 LIMIT = 600 << 20  # unpacked size of one result
 
 
@@ -36,7 +37,7 @@ def save(path, results, about):
     """results: {tool: Result}. Written next to the target first, so a full disk never leaves half a file."""
     path = Path(path)
     tmp = path.with_name(path.name + ".tmp")
-    meta = {"format": FORMAT, "version": VERSION, "made": int(time.time()), **about, "results": list(results)}
+    meta = {"format": FORMATS[0], "version": VERSION, "made": int(time.time()), **about, "results": list(results)}
     try:
         fd = os.open(tmp, os.O_RDWR | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0), 0o600)
         with os.fdopen(fd, "w+b") as f, zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
@@ -54,12 +55,12 @@ def save(path, results, about):
 
 
 def is_scan(path):
-    return str(path).lower().endswith(EXT) and Path(path).is_file()
+    return str(path).lower().endswith(ENDINGS) and Path(path).is_file()
 
 
 def read(path, tools):
     """(about, {tool: Saved})"""
-    broken = Problem(f"{Path(path).name} isn't a Forensic scan, or it's damaged.")
+    broken = Problem(f"{Path(path).name} isn't a WRAITH scan, or it's damaged.")
     try:
         with zipfile.ZipFile(path) as z:
             def part(name, limit):
@@ -71,10 +72,10 @@ def read(path, tools):
                     raise broken
                 return json.loads(raw.decode("utf-8"))
             meta = tidy(part("scan.json", 1 << 20))
-            if meta.get("format") != FORMAT:
+            if meta.get("format") not in FORMATS:
                 raise broken
             if int(meta.get("version", 0)) > VERSION:
-                raise Problem("This scan was made with a newer Forensic. Type: forensic update")
+                raise Problem("This scan was made with a newer WRAITH. Type: wraith update")
             out = {t: Saved(check(part(f"results/{t}.json", LIMIT))) for t in meta.get("results", []) if t in tools}
     except Problem:
         raise

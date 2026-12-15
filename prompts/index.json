@@ -1,0 +1,7 @@
+[
+ {"id": "summary", "name": "Quick summary", "about": "What happened on this PC, in plain words, on one page."},
+ {"id": "swedish-law", "name": "Deep investigation and Swedish law", "about": "A full investigation with timeline, incident reports and the parts of Brottsbalken that could apply."},
+ {"id": "malware", "name": "Malware check", "about": "Is this PC infected or controlled by somebody else? With steps for what to do."},
+ {"id": "cheats", "name": "Game cheat check", "about": "Cheats, injectors and cleaners: what was used, what was only downloaded, and what proves it."},
+ {"id": "data-theft", "name": "Data theft and USB", "about": "Were files taken, how and when: sticks, cloud and file-sharing sites."}
+]

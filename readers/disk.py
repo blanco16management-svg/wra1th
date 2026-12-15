@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from system import WINDOWS, is_device
+from tui import STATE_DIR
 from .common import Problem, head
 
 IMAGE_EXT = {".dd", ".raw", ".img", ".e01", ".ex01", ".001", ".vhd", ".vmdk", ".bin", ".iso", ".dmg", ".aff"}
@@ -17,7 +18,7 @@ IMAGE_EXT = {".dd", ".raw", ".img", ".e01", ".ex01", ".001", ".vhd", ".vmdk", ".
 
 def tool(name):
     if WINDOWS:
-        own = sorted((Path.home() / ".config" / "forensic" / "sleuthkit").glob(f"*/bin/{name}.exe"))
+        own = sorted(f for d in (Path.home() / ".config" / "forensic", STATE_DIR) for f in (d / "sleuthkit").glob(f"*/bin/{name}.exe"))
         return str(own[-1]) if own else shutil.which(name)
     for d in ("/opt/homebrew/bin", "/usr/local/bin"):
         if os.access(f"{d}/{name}", os.X_OK):
@@ -133,7 +134,7 @@ class Disk:
 
 def spool(proc, progress=None, text="", total=0):
     """Send a program's output to a temporary file, which can be bigger than memory."""
-    f = tempfile.TemporaryFile(prefix="forensic-")
+    f = tempfile.TemporaryFile(prefix="wraith-")
     n = 0
     for block in iter(lambda: proc.stdout.read(1 << 20), b""):
         f.write(block)

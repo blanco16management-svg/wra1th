@@ -1,134 +1,133 @@
-"""The banner: FORENSIC drawn pixel by pixel, two pixels per character cell, so it can tear and split like a bad signal."""
+"""The banner: WRAITH, solid at the top and dissolving into red smoke below. Only the letters are drawn, never a background."""
 from __future__ import annotations
 
+import math
 import random
 import time
 
-from tui import BG_OFF, BLACK, FG_OFF, bg, fg, mix, rgb
+import tui
+from tui import BG_OFF, FG_OFF, bg, fg, mix, rgb
 
 GLYPHS = {
-    "F": ["1111111", "1111111", "11     ", "11     ", "111111 ", "111111 ", "11     ", "11     ", "11     ", "11     "],
-    "O": [" 11111 ", "1111111", "11   11", "11   11", "11   11", "11   11", "11   11", "11   11", "1111111", " 11111 "],
-    "R": ["111111 ", "1111111", "11   11", "11   11", "1111111", "111111 ", "11 111 ", "11  111", "11   11", "11   11"],
-    "E": ["1111111", "1111111", "11     ", "11     ", "111111 ", "111111 ", "11     ", "11     ", "1111111", "1111111"],
-    "N": ["11   11", "111  11", "111  11", "1111 11", "11 1 11", "11 1 11", "11 1111", "11  111", "11  111", "11   11"],
-    "S": [" 111111", "1111111", "11     ", "111    ", " 11111 ", "  11111", "    111", "     11", "1111111", "111111 "],
-    "I": ["11"] * 10,
-    "C": [" 111111", "1111111", "11     ", "11     ", "11     ", "11     ", "11     ", "11     ", "1111111", " 111111"],
+    "W": ["111    111", "111    111", "111 11 111", "111 11 111", "1111111111", "1111111111", "1111  1111", "1111  1111", "111    111", "11      11"],
+    "R": ["11111111 ", "111111111", "111   111", "111   111", "111111111", "11111111 ", "111 111  ", "111  111 ", "111   111", "111   111"],
+    "A": ["   111   ", "  11111  ", " 111 111 ", "111   111", "111   111", "111111111", "111111111", "111   111", "111   111", "111   111"],
+    "I": ["111"] * 10,
+    "T": ["111111111", "111111111"] + ["   111   "] * 8,
+    "H": ["111   111", "111   111", "111   111", "111   111", "111111111", "111111111", "111   111", "111   111", "111   111", "111   111"],
 }
-TOP, BOTTOM = rgb("ffffff"), rgb("e3122d")
-BLOOD, GHOST, ICE = rgb("c40d27"), rgb("570814"), rgb("3f9fb0")
-INTRO, BURST = 1.25, 0.42
-ROWS = 6
+STOPS = [rgb("ffffff"), rgb("ffd9dd"), rgb("ff5a69"), rgb("e3122d"), rgb("9c0c20"), rgb("5c0a16")]
+LIGHT = [rgb("2a070d"), rgb("5c0a16"), rgb("9c0c20"), rgb("d40f2b"), rgb("e8485a"), rgb("f0929c")]
+ICE = rgb("8fe3f2")
+ROWS, LEFT, TALL = 9, 4, 18  # lines of text; every line holds two rows of pixels
+HIGH, SOLID = 14, 9  # the letters are this many pixels high, and solid down to here
+INTRO, SWEEP, AWAKE = 1.5, 7.0, 90.0
 
 
-def letters(word="FORENSIC"):
-    rows = [""] * 10
-    for i, ch in enumerate(word):
-        for y in range(10):
-            rows[y] += ("  " if i else "") + GLYPHS[ch][y]
-    return rows
+def letters(word="WRAITH"):
+    return ["  ".join(GLYPHS[ch][y] for ch in word) for y in range(10)]
 
 
 ART = letters()
 WIDTH = len(ART[0])
+_r = random.Random(7)
+GRID = [[_r.random() for _ in range(64)] for _ in range(64)]
+
+
+def noise(x, y):
+    """Soft random hills between 0 and 1, the same every time you ask."""
+    x0, y0 = math.floor(x), math.floor(y)
+    fx, fy = x - x0, y - y0
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a, b = GRID[y0 & 63], GRID[(y0 + 1) & 63]
+    i, j = x0 & 63, (x0 + 1) & 63
+    top, low = a[i] + (a[j] - a[i]) * fx, b[i] + (b[j] - b[i]) * fx
+    return top + (low - top) * fy
 
 
 def on(x, y):
-    return 0 <= y < 10 and 0 <= x < WIDTH and ART[y][x] == "1"
+    return 0 <= y < HIGH and 0 <= x < WIDTH and ART[y * 10 // HIGH][x] == "1"
 
 
-def draw(width, power, seed=0):
-    """Six lines of text. `power` 0 is the clean banner, 1 a lost signal."""
-    r = random.Random(seed)
-    height, left = ROWS * 2, 4
-    shift, split = [0] * height, [0] * height
-    if power > 0:
-        y = 0
-        while y < height:  # torn strips, each pulled sideways
-            n = r.randint(1, 4)
-            torn = r.random() < 0.35 + power * 0.6
-            dx, sp = (int(r.gauss(0, 1) * (2 + 22 * power * power)), r.randint(1, 2 + int(5 * power))) if torn else (0, 1 if power > 0.25 else 0)
-            for k in range(y, min(height, y + n)):
-                shift[k], split[k] = dx, sp
-            y += n
-    lines, grid = [], []
-    for y in range(height):
-        row, gy = [], y - 1
-        for x in range(width):
-            gx = x - left - shift[y]
-            a, z = on(gx - split[y], gy), on(gx + split[y], gy)
-            if a and z or split[y] == 0 and a:
-                col = mix(TOP, BOTTOM, min(1, max(0, gy - 3) / 4) ** 0.8)
-                col = mix(col, BLACK, 0.13) if y % 2 else col  # scan lines
-            elif a:
-                col = BLOOD
-            elif z:
-                col = ICE if power > 0 else BLOOD
-            elif on(gx - 1, gy - 1) and not power > 0.5:
-                col = GHOST
+def density(x, y, t, formed):
+    """How much of a pixel is there: 1 is solid, 0 is nothing. y runs on below the letters, where only smoke is."""
+    if formed < 1:  # the letters gather out of the smoke, from the top down
+        gather = formed * 2.2 - y / TALL - noise(x * 0.22 + 9, y * 0.3 - t * 1.6) * 0.9
+    else:
+        gather = 1.0
+    if on(x, y) and y < SOLID:
+        return max(0.0, min(1.0, gather))
+    wob = (noise(x * 0.16, y * 0.3 - t * 0.55) - 0.5) * max(0, y - SOLID) * 1.05  # further down, the smoke wanders more
+    up = y if y < HIGH else HIGH - 1 - (y - HIGH) * 0.4
+    if not (on(round(x + wob), round(up)) or on(x, y) and y < SOLID + 3):
+        return 0.0
+    fade = 1.3 - (y - SOLID) / 10.5
+    puff = noise(x * 0.42 + 20, y * 0.5 - t * 0.9)
+    return max(0.0, min(1.0, (fade - puff * 0.8) * min(1.0, max(0.0, gather + 0.25))))
+
+
+def draw(width, t=0.0, formed=1.0, sweep=None):
+    stops = STOPS if tui.T.dark else LIGHT
+    lines = []
+    for row in range(ROWS):
+        out, f0, b0 = [" " * LEFT], None, None
+        for x in range(min(WIDTH + 3, width - LEFT - 1)):
+            y = row * 2
+            a, z = density(x, y, t, formed), density(x, y + 1, t, formed)
+            col = [tui.gradient_at(stops, (y + k) / (TALL - 2)) for k in (0, 1)]
+            if sweep is not None:  # a cold light passing over the letters
+                near = max(0.0, 1 - abs(x - sweep + y * 0.7) / 4)
+                col = [mix(q, ICE, near * 0.75) for q in col]
+            f = g = None
+            if a > 0.82 and z > 0.82:
+                ch, f, g = "▀", col[0], col[1]
+            elif a > 0.82 and z < 0.3:
+                ch, f = "▀", col[0]
+            elif z > 0.82 and a < 0.3:
+                ch, f = "▄", col[1]
             else:
-                col = None
-            if power > 0 and r.random() < power * power * 0.16:
-                col = r.choice((BLOOD, GHOST, GHOST, ICE, None, None))
-            row.append(col)
-        if power > 0.3 and r.random() < power * 0.22:  # a line drops out
-            row = [GHOST if r.random() < 0.5 else None for _ in row]
-        grid.append(row)
-    for y in range(0, height, 2):
-        out, f0, b0 = [], None, None
-        for up, low in zip(grid[y], grid[y + 1]):
-            if up is None and low is None:
-                if b0 is not None:
-                    out.append(BG_OFF)
-                    b0 = None
-                out.append(" ")
-                continue
-            ch, f, g = ("▀", up, low) if up is not None else ("▄", low, None)
-            if f != f0:
-                out.append(fg(f))
-                f0 = f
+                m = (a + z) / 2
+                ch = "▓" if m > 0.62 else "▒" if m > 0.4 else "░" if m > 0.14 else " "
+                f = None if ch == " " else col[1]
             if g != b0:
                 out.append(bg(g) if g is not None else BG_OFF)
                 b0 = g
+            if f is not None and f != f0:
+                out.append(fg(f))
+                f0 = f
             out.append(ch)
         lines.append("".join(out) + BG_OFF + FG_OFF)
     return lines
 
 
 class Banner:
-    """Plays the intro once, then stands still apart from a short glitch now and then."""
+    """The letters form once, then the smoke keeps drifting until you've been away for a while."""
 
     def __init__(self, still=False):
-        self.still, self.began, self.next = still, None, None
-        self.clean = None
+        self.still, self.began, self.seen = still, None, time.time()
+        self.cache = (None, [])
 
     def skip(self):
-        self.began = time.time() - INTRO
+        self.seen = time.time()
+        if self.began is not None:
+            self.began = min(self.began, time.time() - INTRO)
 
-    def power(self):
-        now = time.time()
+    def moving(self):
+        return not self.still and (self.began is None or time.time() - self.seen < AWAKE)
+
+    def lines(self, width):
         if self.still:
-            return 0.0
+            return self.at(width, 3.0, 1.0, None)
+        now = time.time()
         if self.began is None:
             self.began = now
         t = now - self.began
-        if t < INTRO:
-            return max(0.04, (1 - t / INTRO) ** 1.4)
-        if self.next is None or now > self.next + BURST:
-            self.next = now + random.uniform(4, 10)
-        if now >= self.next:
-            x = (now - self.next) / BURST
-            return 0.5 * (1 - abs(2 * x - 1)) + 0.1
-        return 0.0
+        into = (t - INTRO) % SWEEP
+        sweep = into * 60 - 6 if t > INTRO and into * 60 < WIDTH + 24 else None
+        return self.at(width, round(t * 12) / 12, min(1.0, t / INTRO), sweep)
 
-    def moving(self):
-        return self.power() > 0
-
-    def lines(self, width):
-        p = self.power()
-        if p:
-            return draw(width, p, int(time.time() * 16))
-        if not self.clean or self.clean[0] != width:
-            self.clean = (width, draw(width, 0))
-        return self.clean[1]
+    def at(self, width, t, formed, sweep):
+        key = (width, t, formed, sweep and round(sweep), tui.T.dark)
+        if self.cache[0] != key:
+            self.cache = (key, draw(width, t, formed, sweep))
+        return self.cache[1]

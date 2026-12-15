@@ -51,6 +51,8 @@ def classify(path, ev, want=None):
         ev["recycle"].append(path)
     elif low.startswith("setupapi") and low.endswith(".log"):
         ev["setupapi"].append(path)
+    elif low.endswith("_history.txt") and ("consolehost" in low or path.parent.name.lower() == "psreadline"):
+        ev["typed"].append((path, owner(path) or "somebody"))
     elif low == "activitiescache.db":
         ev["activities"].append(path)
     elif path.suffix.lower() in ("", ".dat", ".hve", ".hive", ".reg", ".bak", ".old", ".sav") and head(path, 4) == b"regf":
@@ -84,7 +86,17 @@ def from_drive(root, ev, want=None):
     logs = {x.name.lower(): x for x in files_in(child(root, "Windows", "System32", "winevt", "Logs"))}
     ev["evtx"] += [logs[n.lower() + ".evtx"] for n in LOGS if n.lower() + ".evtx" in logs]
     ev["setupapi"] += [x for x in files_in(child(root, "Windows", "INF")) if x.name.lower().startswith("setupapi.dev")]
+    menu = ("Microsoft", "Windows", "Start Menu", "Programs", "Startup")
+    ev["startup"] += [(x, "Everyone") for x in files_in(child(root, "ProgramData", *menu)) if x.name.lower() != "desktop.ini"]
+    tasks = child(root, "Windows", "System32", "Tasks")
+    if tasks:
+        ev["tasks"] += [(x, str(x.relative_to(tasks)).replace("/", "\\")) for x in walk(tasks, limit=3000, depth=8)]
+    history = child(root, "ProgramData", "Microsoft", "Windows Defender", "Scans", "History", "Service", "DetectionHistory")
+    if history:
+        ev["detections"] += list(walk(history, limit=3000, depth=3))
     for user in user_folders(root):
+        ev["startup"] += [(x, user.name) for x in files_in(child(user, "AppData", "Roaming", *menu)) if x.name.lower() != "desktop.ini"]
+        ev["typed"] += [(x, user.name) for x in files_in(child(user, "AppData", "Roaming", "Microsoft", "Windows", "PowerShell", "PSReadLine")) if x.name.lower().endswith("_history.txt")]
         f = child(user, "NTUSER.DAT")
         if f and not (live and (user.name.lower() == me or not os.access(f, os.R_OK))) and (want is None or "NTUSER" in want):
             ev.hive(f)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import time
 from collections import defaultdict
 
 from .common import Problem, Result, count, win_name
@@ -12,14 +13,18 @@ EXPLAIN = {
     "careful": "Clocks can disagree, and some traces only show the last time something happened. Connections between tools are matched on names, so check them before drawing conclusions.",
 }
 KINDS = [("web", "Web page", "link", "c"), ("search", "Searched", "search", "c"), ("download", "Downloaded", "download", "c"), ("program", "Program started", "app", "a"), ("file", "Opened a file", "file", "a"), ("usb", "USB device", "usb", "b"), ("login", "Signed in or out", "login", ""),
-         ("alert", "Security event", "alert", "b"), ("change", "Account or system change", "gear", ""), ("power", "PC on or off", "power", ""), ("deleted", "Deleted", "trash", "b"), ("photo", "Picture taken", "photo", ""), ("net", "Network", "wifi", ""), ("other", "Background detail", "clock", "", True)]
+         ("alert", "Security event", "alert", "b"), ("change", "Account or system change", "gear", ""), ("power", "PC on or off", "power", ""), ("start", "Starts by itself", "reload", ""), ("typed", "Typed a command", "text", "a"), ("deleted", "Deleted", "trash", "b"), ("photo", "Picture taken", "photo", ""), ("net", "Network", "wifi", ""), ("other", "Background detail", "clock", "", True)]
 WHERE = {
     "browsers": {"search": "search", "typed": "web", "download": "download", "link": "web", "form": "web", "bookmark": "web"},
     "programs": {"run": "program", "counted": "program", "used": "program"},
     "opened": {"file": "file", "folder": "file", "typed": "file", "search": "search"},
     "usb": {"first": "usb", "last": "usb", "out": "usb"},
     "logins": {"login": "login", "logout": "login", "fail": "alert", "alert": "alert", "power": "power", "account": "change", "install": "change", "task": "change", "clock": "change", "script": "program", "device": "usb", "net": "net"},
-    "overview": {"system": "change", "account": "login", "network": "net", "install": "change"},
+    "overview": {"system": "change", "account": "login", "network": "net", "install": "change", "auto": "start"},
+    "startup": {"service": "start", "task": "start", "folder": "start", "place": "start"},
+    "antivirus": {"found": "alert", "skip": "alert", "off": "alert"},
+    "typed": {"command": "typed"},
+    "connections": {"out": "net"},
     "recycle": {"there": "deleted", "gone": "deleted", "folder": "deleted"},
     "deleted": {"journal": "deleted", "whole": "deleted", "partly": "deleted", "name": "deleted", "folder": "deleted"},
     "records": {"deleted": "deleted", "changed": "other", "unknown": "deleted"},
@@ -28,11 +33,15 @@ WHERE = {
     "network": {"web": "web", "secure": "net", "login": "alert", "file": "download", "dns": "other", "talk": "net", "device": "other"},
 }
 MOST = 80000
+SLOW = {"photos", "records", "deleted", "memory", "network"}  # left out of a quick scan
+NOW = {"startup", "antivirus", "typed", "connections"}  # these say how things are, so they count without a time
 
 
-def run(case, progress=None, **more):
-    from .case import TOOLS, BY_ID
-    todo = [t for t in TOOLS if t.scan and t.id in case.found]
+def run(case, progress=None, days=None, watch=None, **more):
+    from .case import TOOLS
+    todo = [t for t in TOOLS if t.scan and t.id in case.found and not (days and t.id in SLOW)]
+    since = (time.time() - days * 86400) * 10 ** 6 if days else None
+    watch = watch or (lambda *_: None)
     if not todo:
         raise Problem("There's nothing in this evidence for a timeline. Try the single tools instead.")
     got = []
@@ -47,12 +56,22 @@ def run(case, progress=None, **more):
     for i, t in enumerate(todo):
         step = lambda x, text="", i=i, t=t: tell(i, t, x, text)
         step(0)
+        watch(t, "working", None)
         try:
-            got.append((t, case.run(t.id, step, **(more.get(t.id) or {}))))
+            r = case.run(t.id, step, **(more.get(t.id) or {}))
+            if since:
+                recent(r, since, t.id)
+            got.append((t, r))
+            watch(t, "done", r)
+            continue
         except Problem as e:
-            res.warn(f"{t.name}: {e}")
+            if t.id not in NOW:  # an empty startup folder isn't worth a warning
+                res.warn(f"{t.name}: {e}")
+            watch(t, "empty", str(e))
+            continue
         except Exception as e:  # one broken file shouldn't stop the other tools
             res.warn(f"{t.name} stopped on something unexpected ({type(e).__name__}).")
+            watch(t, "failed", type(e).__name__)
     if not got:
         raise Problem("None of the tools could read this evidence. " + " ".join(res.warnings[:2]))
     if progress:
@@ -97,11 +116,23 @@ def run(case, progress=None, **more):
                 res.evidence.append(x)
     links = connections({t.id: r for t, r in got})
     res.notes[:0] = [{"title": a, "text": b, "events": [twin[id(e)] for e in ev if id(e) in twin], "level": "look"} for a, b, ev in links]
+    if days:
+        res.fact("Period", f"The last {days} days")
     res.fact("Tools used", ", ".join(t.name for t, _ in got))
     if left_out:
         res.warn(f"The timeline is limited to {MOST:,} events. {left_out:,} of the least interesting ones were left out; the single tools show them.")
     res.parts = [(t, r) for t, r in got]
     return res
+
+
+def recent(r, since, tool):
+    """Keep what happened after `since`, for a quick scan."""
+    r.events = [e for e in r.events if (e["t"] is not None and e["t"] >= since) or tool in NOW and (e["t"] is None or not r.kinds[e["k"]]["dim"])]
+    keep = {id(e) for e in r.events}
+    for n in r.notes:
+        n["events"], had = [e for e in n["events"] if id(e) in keep], bool(n["events"])
+        n["gone"] = had and not n["events"]
+    r.notes = [n for n in r.notes if not n.pop("gone")]
 
 
 def connections(got):
