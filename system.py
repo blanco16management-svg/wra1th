@@ -132,9 +132,10 @@ def trash(paths):
         _fields_ = [("hwnd", wintypes.HWND), ("func", wintypes.UINT), ("src", wintypes.LPCWSTR), ("dst", wintypes.LPCWSTR), ("flags", ctypes.c_uint16),
                     ("aborted", wintypes.BOOL), ("maps", wintypes.LPVOID), ("title", wintypes.LPCWSTR)]
     names = ctypes.create_unicode_buffer("\0".join(map(str, paths)) + "\0")
-    op = Op(None, 3, ctypes.cast(names, wintypes.LPCWSTR), None, 0x40 | 0x10 | 0x4 | 0x400, False, None, None)
+    op = Op(None, 3, ctypes.cast(names, wintypes.LPCWSTR), None, 0x40 | 0x10 | 0x4 | 0x400 | 0x4000, False, None, None)
     code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
-    return code == 0, "" if code == 0 else "Windows couldn't move it to the Recycle Bin"
+    good = code == 0 and not op.aborted  # 0x4000: Windows asks before it deletes something the bin can't hold
+    return good, "" if good else "Windows couldn't move it to the Recycle Bin"
 
 
 # ═══════════════════════════════════════ the WRAITH window on Windows ═══════════════════════════════════════

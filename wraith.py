@@ -84,7 +84,7 @@ class Home(Screen):
         """The download in numbers when it just came in, otherwise this computer in short."""
         if self.stats:
             return accent("▼ ") + muted(self.stats)
-        return muted(f"v{VERSION}  ·  reads, never changes anything  ·  nothing leaves this computer")
+        return muted(f"v{VERSION}  ·  a scan only reads  ·  and stays on this computer")
 
     def render(self, w, h):
         body, n = Body(self.app, top=1), len(self.menu.items)
@@ -255,11 +255,9 @@ def uninstall():
     names = ("wraith", "forensic")
     if system.WINDOWS:
         system.remove_profile()
-        for n in names:
-            f = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WindowsApps" / f"{n}.cmd"
-            if f.is_file() and "wraith" in f.read_text(errors="replace"):
-                f.unlink()
-        subprocess.Popen(f'cmd /d /c "ping -n 3 127.0.0.1 >nul & rd /s /q "{HERE.parent}""', cwd=os.environ.get("SystemRoot", "C:\\"), creationflags=0x08000000, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        starts = [Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WindowsApps" / f"{n}.cmd" for n in names]
+        drop = "".join(f' & del /q "{f}"' for f in starts if f.is_file() and "wraith" in f.read_text(errors="replace"))  # a moment later, because one of them is running this
+        subprocess.Popen(f'cmd /d /c "ping -n 3 127.0.0.1 >nul{drop} & rd /s /q "{HERE.parent}""', cwd=os.environ.get("SystemRoot", "C:\\"), creationflags=0x08000000, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
         for n in names:
             f = Path.home() / ".local" / "bin" / n

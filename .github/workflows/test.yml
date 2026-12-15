@@ -9,6 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: /usr/bin/python3 tests/check.py
       - run: /usr/bin/python3 tests/pack.py
+      - run: /usr/bin/python3 tests/toolbox.py
       - name: Install with the one line
         run: |
           WRAITH_REPO=${{ github.repository }} WRAITH_REF=${{ github.sha }} sh install.sh --quiet
@@ -42,7 +43,7 @@ jobs:
         shell: powershell
         run: |
           $py = "$env:LOCALAPPDATA\wraith\python\tools\python.exe"
-          foreach ($t in 'check', 'pack', 'windows') { & $py -X utf8 "tests\$t.py"; if ($LASTEXITCODE) { throw "tests\$t.py" } }
+          foreach ($t in 'check', 'toolbox', 'pack', 'windows') { & $py -X utf8 "tests\$t.py"; if ($LASTEXITCODE) { throw "tests\$t.py" } }
       - name: Scan this PC
         shell: cmd
         run: |
@@ -81,3 +82,4 @@ jobs:
           & "$env:LOCALAPPDATA\Microsoft\WindowsApps\wraith.cmd" uninstall
           Start-Sleep 12
           if (Test-Path "$env:LOCALAPPDATA\wraith\app") { throw 'still there' }
+          if (Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\wraith.cmd") { throw 'the command is still there' }

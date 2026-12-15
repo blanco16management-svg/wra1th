@@ -28,7 +28,7 @@ RISKY = {"exe", "scr", "com", "pif", "bat", "cmd", "js", "vbs", "ps1", "hta", "m
 
 try:
     _libc = ctypes.CDLL(None, use_errno=True)
-except OSError:
+except (OSError, TypeError):  # Windows
     _libc = None
 
 
