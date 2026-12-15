@@ -10,7 +10,7 @@ from collections import defaultdict
 LEVELS = ("high", "medium", "low")
 LOOKED = {"web", "search", "typed_address", "link", "form", "bookmark"}  # kinds that only show interest, not use
 PROOF = (("start", "Set to start by itself"), ("ran", "Was started"), ("typed", "Was typed as a command"), ("opened", "Was opened"), ("got", "Was downloaded"), ("there", "Was on the PC"), ("looked", "Only looked at online"), ("log", "Seen in Windows' own records"))
-OWN_LINE = re.compile(r"^\s*irm https://raw\.githubusercontent\.com/blanco16management-svg/wraith/main/install\.ps1 \| iex\s*$")  # how this tool itself gets started
+OWN_LINE = re.compile(r"^\s*(?:\$env:WRA1TH_MODE ?= ?'once'; ?)?irm (?:https://)?(?:raw\.githubusercontent\.com/blanco16management-svg/wra[i1]th/main/install\.ps1|blanco16management-svg\.github\.io/wra1th/?) ?\| ?iex\s*$")  # how this tool itself gets started
 
 
 def n(words):

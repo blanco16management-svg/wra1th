@@ -53,7 +53,7 @@ class Console:
         if self.old is None:
             self.old = (self.mode(self.hin), self.mode(self.hout))
         if not k.SetConsoleMode(self.hout, 0x1 | 0x2 | 0x4 | 0x8) or not k.SetConsoleMode(self.hin, 0x200 | 0x80):
-            raise SystemExit("WRAITH needs Windows 10 or newer.")
+            raise SystemExit("WRA1TH needs Windows 10 or newer.")
 
     def restore(self):
         self.write("\x1b]9;4;0;0\x07")  # take the progress off the taskbar

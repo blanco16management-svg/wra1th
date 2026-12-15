@@ -40,7 +40,7 @@ def when(text, offset=None):
 def preview(path, raw):
     """A small picture for the page: the camera's own preview, or one made by macOS."""
     if not raw:
-        with tempfile.TemporaryDirectory(prefix="wraith-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="wra1th-") as tmp:
             out = os.path.join(tmp, "t.jpg")
             try:
                 subprocess.run(["/usr/bin/sips", "-s", "format", "jpeg", "-s", "formatOptions", "60", "-Z", "320", str(path), "--out", out], capture_output=True, timeout=20)

@@ -270,7 +270,7 @@ SQLITE_MAGIC = b"SQLite format 3\x00"
 def sqlite_copy(path):
     """Open a database through a temporary copy, so the original is never locked, changed or cleaned up."""
     path = Path(path)
-    with tempfile.TemporaryDirectory(prefix="wraith-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="wra1th-") as tmp:
         dest = Path(tmp) / "db"
         try:
             shutil.copyfile(path, dest)

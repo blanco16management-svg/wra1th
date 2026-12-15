@@ -138,7 +138,7 @@ class Opener:
             head = self.f.read(HEAD + SEAL)
             self.left = os.fstat(self.f.fileno()).st_size - HEAD - SEAL * 2
             if head[:12] != MAGIC:
-                raise Problem("This isn't a file locked with WRAITH")
+                raise Problem("This isn't a file locked with WRA1TH")
             rounds = struct.unpack(">I", head[12:16])[0] if len(head) == HEAD + SEAL else 0
             if self.left < 16 or self.left % 16 or not 100_000 <= rounds <= 10_000_000:
                 raise Problem(DAMAGED)
@@ -233,7 +233,7 @@ def lock(path, password, step=lambda x, text="": None):
         raise Problem("That's only a link. Pick the real file or folder")
     rows = contents(path)
     total, done, prints = sum(st.st_size for _, _, st in rows if stat.S_ISREG(st.st_mode)) or 1, [0], {}
-    half = path.with_name(f".wraith-{secrets.token_hex(6)}.part")
+    half = path.with_name(f".wra1th-{secrets.token_hex(6)}.part")
 
     def seen(n):
         done[0] += n
@@ -328,7 +328,7 @@ def unlock(path, password, step=lambda x, text="": None):
     """Puts what's inside next to the locked file. Returns (where it is, files, links that couldn't be made)."""
     self_check()
     path = Path(os.path.abspath(path))
-    box, links, dirs, missed, count, top = path.with_name(f".wraith-{secrets.token_hex(6)}"), [], [], 0, 0, ""
+    box, links, dirs, missed, count, top = path.with_name(f".wra1th-{secrets.token_hex(6)}"), [], [], 0, 0, ""
     opener = Opener(path, password, lambda x: step(x * 0.4, "Checking the seal…"))
     try:
         os.mkdir(box, 0o700)
@@ -507,7 +507,7 @@ class Browse(ListScreen):
                     if kind == "dir" or stat.S_ISREG(st.st_mode) and e.name.lower().endswith(EXT) == self.locked or self.whole == "any" and kind == "file":
                         rows.append((-st.st_mtime, row(kind, e.name, e.path, st.st_size, ago(st.st_mtime))))
         except PermissionError:
-            raise RuntimeError("The computer won't let WRAITH read this folder")
+            raise RuntimeError("The computer won't let WRA1TH read this folder")
         except OSError:
             raise RuntimeError("This folder isn't there any more")
         rows = [r for _, r in sorted(rows, key=lambda x: (self.locked and x[1]["kind"] == "dir", x[0], x[1]["name"]))]
@@ -573,12 +573,12 @@ def ask_lock(app, path):
             out, n, size, words = r
             app.state.set("locked", [str(out)] + [p for p in app.state.get("locked", []) if p != str(out)][:19])  # so UNLOCK can show it
             done_screen(app, [b("Locked") + muted(f"   {plural(n, 'file')}, {human_size(size)}"), muted(X.show(short(out))), "", "It was opened again and every file in it compared.", words + "."], out,
-                        [Action("", "COPY THE PASSWORD", lambda _: X.copy(app, made), "the one WRAITH made")] if a["how"] == "make" else [])
+                        [Action("", "COPY THE PASSWORD", lambda _: X.copy(app, made), "the one WRA1TH made")] if a["how"] == "make" else [])
         app.push(Work(app, CRUMBS, f"LOCKING  {X.show(path.name)}", work, end))
     own, make = (lambda a: a["how"] == "own"), (lambda a: a["how"] == "make")
     app.push(Flow(app, f"Lock {X.show(path.name)}", [
         Step("select", "how", "Which password?", options=[("own", "MY OWN", "at least 10 characters"), ("make", "MAKE A STRONG ONE", "and copy it")], validate=made_up,
-             note="Without the password nobody can open it again. Not you, not WRAITH, nobody."),
+             note="Without the password nobody can open it again. Not you, not WRA1TH, nobody."),
         Step("text", "one", "Type a password", when=own, secret=True, validate=lambda v, _: None if len(v) >= 10 else "Use at least 10 characters. A few random words work well"),
         Step("text", "two", "Once more", when=own, secret=True, validate=lambda v, a: None if v == a["one"] else "That isn't the same"),
         Step("select", "saved", made, when=make, options=[("yes", "I SAVED IT", "")], note="This is the password, and it's copied. Save it somewhere safe before you go on."),

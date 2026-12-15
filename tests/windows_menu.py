@@ -1,4 +1,4 @@
-"""Plays WRAITH in a real Windows console (needs pywinpty and pyte).
+"""Plays WRA1TH in a real Windows console (needs pywinpty and pyte).
 windows_menu.py menu COMMAND...   the installed menu: move, copy, scan this PC, copy for an AI, quit
 windows_menu.py once COMMAND...   the one line from the README: pick RUN ONCE, look at the numbers, quit, and check that it's gone"""
 import glob
@@ -76,7 +76,7 @@ if how == "once":
     p.write("\r")
     home = show("after the download", 240, "SCAN THIS PC")
     assert "MB/s" in home and "files" in home, "no download numbers"
-    folder = glob.glob(os.path.join(os.environ["TEMP"], "wraith-*", "app"))
+    folder = glob.glob(os.path.join(os.environ["TEMP"], "wra1th-*", "app"))
     assert len(folder) == 1, folder
     assert "removes itself" in home
     quits()
@@ -84,7 +84,7 @@ if how == "once":
     while os.path.exists(os.path.dirname(folder[0])) and time.time() < end:
         time.sleep(1)
     assert not os.path.exists(os.path.dirname(folder[0])), "it should have removed itself"
-    assert not os.path.exists(os.path.expanduser(r"~\.config\wraith")) or os.environ.get("HAD_WRAITH"), "it left its settings behind"
+    assert not os.path.exists(os.path.expanduser(r"~\.config\wra1th")) or os.environ.get("HAD_WRA1TH"), "it left its settings behind"
     print("runs once and removes itself")
 else:
     home = show("menu", 60, "SCAN THIS PC")

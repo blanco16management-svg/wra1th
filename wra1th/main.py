@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""wraith: see what happened on a PC, in a browser, on a disk or a network, and keep your commands and Docker one click away."""
+"""wra1th: see what happened on a PC, in a browser, on a disk or a network, and keep your commands and Docker one click away."""
 from __future__ import annotations
 
 import os
@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 if (HERE / ".once").exists():  # a copy that removes itself keeps its own things in its own folder
-    os.environ.setdefault("WRAITH_HOME", str(HERE.parent / "data"))
+    os.environ.setdefault("WRA1TH_HOME", str(HERE.parent / "data"))
 
 import scanning
 import system
@@ -32,33 +32,33 @@ from tui import (Action, App, Body, Col, DashScreen, ListScreen, Menu, Screen, T
                  human_size, item, move_to_trash, muted, ok, open_path, plural, rule, short)
 
 VERSION = "2.1.1"
-REPO = "blanco16management-svg/wraith"
-OLD_HOME = Path.home() / ".config" / "forensic"  # where this program kept its things under its old name
+REPO = "blanco16management-svg/wra1th"
+OLD_HOMES = [Path.home() / ".config" / n for n in ("wraith", "forensic")]  # where this program kept its things under its old names, newest first
 USAGE = """
-  Just type  wraith  and pick what you want with the arrows and enter.
+  Just type  wra1th  and pick what you want with the arrows and enter.
 
   Shortcuts, typed exactly like this:
 
-  wraith lock        lock a file or folder: pick it from a list
-  wraith unlock      open something you locked
-  wraith scan        scan this PC
-  wraith toolbox     ports, programs, disk, network, servers
-  wraith commands    your saved commands
-  wraith docker      manage Docker
-  wraith update      get the newest version
-  wraith uninstall   take WRAITH off this computer
+  wra1th lock        lock a file or folder: pick it from a list
+  wra1th unlock      open something you locked
+  wra1th scan        scan this PC
+  wra1th toolbox     ports, programs, disk, network, servers
+  wra1th commands    your saved commands
+  wra1th docker      manage Docker
+  wra1th update      get the newest version
+  wra1th uninstall   take WRA1TH off this computer
 
-  wraith help more   everything else
+  wra1th help more   everything else
 """
 MORE = """
-  wraith scan --quick             only the last 7 days
-  wraith scan "D:\\"              a drive, folder or copied file
-  wraith open "my scan.wraith"    read a scan
-  wraith run backup               run the saved command called backup here
-  wraith lock "photo.jpg"         lock this one straight away
-  wraith unlock "photo.jpg.wlock"
-  wraith history "History"        one tool on one file
-  wraith tools                    the names of those tools
+  wra1th scan --quick             only the last 7 days
+  wra1th scan "D:\\"              a drive, folder or copied file
+  wra1th open "my scan.wra1th"    read a scan
+  wra1th run backup               run the saved command called backup here
+  wra1th lock "photo.jpg"         lock this one straight away
+  wra1th unlock "photo.jpg.wlock"
+  wra1th history "History"        one tool on one file
+  wra1th tools                    the names of those tools
 """
 
 
@@ -79,7 +79,7 @@ class Home(Screen):
                  ("commands", "COMMANDS", "your own, one click runs them in a fresh window", lambda: app.push(CommandsScreen(app))),
                  ("docker", "DOCKER", "start, stop, logs and cleaning up", lambda: app.push(DockerScreen(app))),
                  ("prompts", "AI PROMPTS", "questions to ask about a scan", lambda: app.push(Prompts(app))),
-                 ("other", "OTHER COMPUTERS", "copy the line that starts WRAITH there", lambda: app.push(GetScreen(app))),
+                 ("other", "OTHER COMPUTERS", "copy the line that starts WRA1TH there", lambda: app.push(GetScreen(app))),
                  ("more", "MORE", "single tools, saved pages, settings", lambda: app.push(more_screen(app)))]
         self.menu = Menu([item(k, "", name, hint, go=go) for k, name, hint, go in rows], self.menu and self.menu.current["key"], on_pick=lambda it: it["go"]())
 
@@ -98,8 +98,8 @@ class Home(Screen):
 
     def render(self, w, h):
         body, n = Body(self.app, top=1), len(self.menu.items)
-        big = w >= 68 and h >= n + 14
-        for ln in self.banner.lines(w - 1) if big else ["", "    " + accent("░▒▓") + b("WRAITH")]:
+        big = w >= 72 and h >= n + 14
+        for ln in self.banner.lines(w - 1) if big else ["", "    " + accent("░▒▓") + b("WRA1TH")]:
             body.add(ln)
         if not big or h > n + 15:
             body.add()
@@ -140,7 +140,7 @@ LINES = [("WINDOWS", "in PowerShell, or Terminal on Windows 11", f"irm {RAW}.ps1
 
 
 class GetScreen(Screen):
-    """The one line that starts WRAITH on another computer. Enter or a click copies it."""
+    """The one line that starts WRA1TH on another computer. Enter or a click copies it."""
 
     def __init__(self, app):
         super().__init__(app)
@@ -207,7 +207,7 @@ def pages_screen(app):
 
 def setup_screen(app):
     def lines(w):
-        out = [b(f"WRAITH {VERSION}"), "", b(muted("HELPER PROGRAMS"))]
+        out = [b(f"WRA1TH {VERSION}"), "", b(muted("HELPER PROGRAMS"))]
         for name, yes, why in (("The Sleuth Kit", disk.ready(), "deleted files on drives and disk images"), ("Volatility", memory.ready(), "memory dumps")):
             out.append((ok if yes else bad)(fit(name, 18) + muted(("ready, for " if yes else "missing, needed for ") + why)))
         n = page.saved()
@@ -226,7 +226,7 @@ def setup_screen(app):
         return go
 
     def gone(_):
-        app.push(confirm(app, "Settings", "Take WRAITH off this computer?", lambda: (app.later_exit(uninstall), app.quit()), default=False, note="Your scans on the desktop stay. Saved commands, prompts and pages stay too, in " + short(tui.STATE_DIR) + "."))
+        app.push(confirm(app, "Settings", "Take WRA1TH off this computer?", lambda: (app.later_exit(uninstall), app.quit()), default=False, note="Your scans on the desktop stay. Saved commands, prompts and pages stay too, in " + short(tui.STATE_DIR) + "."))
     vol = memory.HOME / "volatility"
     if system.WINDOWS:
         kit = memory.HOME / "sleuthkit"
@@ -241,7 +241,7 @@ def setup_screen(app):
         None if memory.ready() else Action("", "INSTALL VOLATILITY", install(get_vol, "Installing Volatility"), "to read memory dumps"),
         Action("", "TURN THE ANIMATION " + ("ON" if app.state.get("still") else "OFF"), flip("still"), "the smoke in the banner"),
         Action("", "OPEN IN " + ("ITS OWN WINDOW" if app.state.get("same_window") else "THE SAME WINDOW"), flip("same_window"), "its own window is see-through" if app.state.get("same_window") else "instead of a window of its own") if system.WINDOWS else None,
-        Action("", "UNINSTALL", gone, "take WRAITH off this computer", danger=True) if newer else None])
+        Action("", "UNINSTALL", gone, "take WRA1TH off this computer", danger=True) if newer else None])
 
 
 # ═══════════════════════════════════════ installing and leaving ═══════════════════════════════════════
@@ -250,7 +250,7 @@ def update_command():
     """None when this copy wasn't put here by the installer."""
     if not (HERE / ".installed").exists():
         return None
-    return f'powershell -NoProfile -ExecutionPolicy Bypass -Command "$env:WRAITH_MODE=\'update\'; irm {RAW}.ps1 | iex"' if system.WINDOWS else f"curl -fsSL {RAW}.sh | sh -s -- --quiet"
+    return f'powershell -NoProfile -ExecutionPolicy Bypass -Command "$env:WRA1TH_MODE=\'update\'; irm {RAW}.ps1 | iex"' if system.WINDOWS else f"curl -fsSL {RAW}.sh | sh -s -- --quiet"
 
 
 def update():
@@ -266,35 +266,35 @@ def uninstall():
     if not (HERE / ".installed").exists():
         print("  This copy wasn't installed with the installer. Delete its folder to get rid of it: " + short(HERE))
         return 1
-    names = ("wraith",)
+    names = ("wra1th",)
     if system.WINDOWS:
         system.remove_profile()
         starts = [Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WindowsApps" / f"{n}.cmd" for n in names]
-        drop = "".join(f' & del /q "{f}"' for f in starts if f.is_file() and "wraith" in f.read_text(errors="replace"))  # a moment later, because one of them is running this
+        drop = "".join(f' & del /q "{f}"' for f in starts if f.is_file() and "wra1th" in f.read_text(errors="replace"))  # a moment later, because one of them is running this
         subprocess.Popen(f'cmd /d /c "ping -n 3 127.0.0.1 >nul{drop} & rd /s /q "{HERE.parent}""', cwd=os.environ.get("SystemRoot", "C:\\"), creationflags=0x08000000, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
         for n in names:
             f = Path.home() / ".local" / "bin" / n
-            if f.is_file() and "wraith" in f.read_text(errors="replace"):
+            if f.is_file() and "wra1th" in f.read_text(errors="replace"):
                 f.unlink()
         shutil.rmtree(HERE, ignore_errors=True)
-    print(f"  WRAITH is gone. Your scans stay where they are, and your commands and prompts are in {short(tui.STATE_DIR)}.")
+    print(f"  WRA1TH is gone. Your scans stay where they are, and your commands and prompts are in {short(tui.STATE_DIR)}.")
     return 0
 
 
 def move_in():
-    """The first start under the new name: take along the settings and pages from the old one."""
+    """The first start under the new name: take along the settings, commands, servers, prompts and pages from the old one."""
     tui.STATE_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(tui.STATE_DIR, 0o700)
-    new = tui.STATE_DIR / "state.json"
-    if new.exists() or os.environ.get("WRAITH_HOME") or not (OLD_HOME / "state.json").is_file():
+    old = next((d for d in OLD_HOMES if d.is_dir()), None)
+    if (tui.STATE_DIR / "state.json").exists() or os.environ.get("WRA1TH_HOME") or not old:
         return
     try:
-        shutil.copyfile(OLD_HOME / "state.json", new)
-        for f in (OLD_HOME / "pages").glob("*.html"):
-            page.OUT.mkdir(mode=0o700, exist_ok=True)
-            if not (page.OUT / f.name).exists():
-                shutil.copy2(f, page.OUT / f.name)
+        for f in [*old.glob("*.json"), *(old / "pages").glob("*.html"), *(old / "prompts").glob("*.txt")]:
+            to = tui.STATE_DIR / f.relative_to(old)
+            to.parent.mkdir(mode=0o700, exist_ok=True)
+            if not to.exists():
+                shutil.copy2(f, to)
     except OSError:
         pass
 
@@ -315,10 +315,10 @@ class StatusBar:
         if busy:
             n = int(top.at * 12)
             state = f" {top.at * 100:3.0f}% {'█' * n}{'░' * (12 - n)} {scanning.clock(time.time() - top.began)} "
-            title, done = f"WRAITH {top.at * 100:.0f}%", f"1;{int(top.at * 100)}"
+            title, done = f"WRA1TH {top.at * 100:.0f}%", f"1;{int(top.at * 100)}"
         else:
             state = " PROBLEM " if isinstance(top, Work) and top.error else " SCAN COMPLETE " if isinstance(top, Results) and top.fresh else " READY "
-            title, done = "WRAITH", "0;0"
+            title, done = "WRA1TH", "0;0"
         codes = f"\x1b]0;{title}\x07" + (f"\x1b]9;4;{done}\x07" if system.WINDOWS else "")  # the window title, and the bar on the taskbar icon
         try:
             free = f"{human_size(shutil.disk_usage(self.disk).free)} free"
@@ -378,11 +378,11 @@ def plain(paths, tool, days=None):
 
 
 def run_saved(word):
-    """wraith run NAME: here in this window, for when you're typing anyway."""
+    """wra1th run NAME: here in this window, for when you're typing anyway."""
     one = Store().find(word) if word else None
     if not one:
         names = [x["name"] for x in Store().sorted()]
-        print("  " + (f"There's no saved command called “{word}”." if word else "Which one?") + ("\n" + "\n".join(f"    {n}" for n in names) if names else "\n  You have no saved commands yet. Type wraith and choose COMMANDS."))
+        print("  " + (f"There's no saved command called “{word}”." if word else "Which one?") + ("\n" + "\n".join(f"    {n}" for n in names) if names else "\n  You have no saved commands yet. Type wra1th and choose COMMANDS."))
         return 1
     try:
         cmd = fill(one["cmd"], {w: input(f"  {w[:1].upper() + w[1:]}: ").strip() for w in blanks(one["cmd"])})
@@ -403,8 +403,8 @@ def run_saved(word):
 
 
 def main(argv):
-    argv, stats = list(argv), os.environ.pop("WRAITH_STATS", "")
-    here = "--here" in argv or bool(os.environ.get("WRAITH_HERE"))
+    argv, stats = list(argv), os.environ.pop("WRA1TH_STATS", "")
+    here = "--here" in argv or bool(os.environ.get("WRA1TH_HERE"))
     for a in [a for a in argv if a == "--here" or a.startswith(("--stats=", "--at="))]:
         argv.remove(a)
         if a.startswith("--at=") and os.path.isdir(a[5:]):  # the folder it was started from: a new window begins somewhere else
@@ -425,7 +425,7 @@ def main(argv):
     if first == "run":
         return run_saved(" ".join(argv[1:]))
     if first == "uninstall":
-        if sys.stdin.isatty() and input("  Take WRAITH off this computer? Your scans, commands and prompts stay. y/n ").strip().lower() not in ("y", "yes"):
+        if sys.stdin.isatty() and input("  Take WRA1TH off this computer? Your scans, commands and prompts stay. y/n ").strip().lower() not in ("y", "yes"):
             return 1
         return uninstall()
     days = 7 if "--quick" in argv else None
@@ -456,7 +456,7 @@ def main(argv):
     app = App()
     app.handed_over, after = False, []
     app.later_exit = after.append
-    if system.WINDOWS and not here and not app.state.get("same_window") and not os.environ.get("WRAITH_QUIET") and system.own_window([f"--at={os.getcwd()}", *argv] + ([f"--stats={stats}"] if stats else [])):
+    if system.WINDOWS and not here and not app.state.get("same_window") and not os.environ.get("WRA1TH_QUIET") and system.own_window([f"--at={os.getcwd()}", *argv] + ([f"--stats={stats}"] if stats else [])):
         return 0
     app.status_bar = StatusBar(app)
     if locking:
@@ -490,7 +490,7 @@ def main(argv):
     except Exception:
         log = tui.STATE_DIR / "crash.log"
         log.write_text(traceback.format_exc(), encoding="utf-8")
-        print(f"WRAITH hit a snag and closed. Details: {short(log)}")
+        print(f"WRA1TH hit a snag and closed. Details: {short(log)}")
         return 1
     finally:
         if system.WINDOWS:

@@ -37,7 +37,7 @@ def is_admin():
 
 
 def command(args=()):
-    return [sys.executable, "-X", "utf8", str(Path(__file__).with_name("wraith.py")), *args]
+    return [sys.executable, "-X", "utf8", str(Path(__file__).with_name("main.py")), *args]
 
 
 def restart_as_admin(args):
@@ -46,7 +46,7 @@ def restart_as_admin(args):
     line = command(["--here", *args])
     wt = shutil.which("wt")
     if wt:
-        line = [wt, "-w", "new", "new-tab", *(["-p", "WRAITH"] if has_profile() else []), "--title", "WRAITH", *line]
+        line = [wt, "-w", "new", "new-tab", *(["-p", "WRA1TH"] if has_profile() else []), "--title", "WRA1TH", *line]
     return run_as_admin(line[0], line[1:])
 
 
@@ -138,13 +138,13 @@ def trash(paths):
     return good, "" if good else "Windows couldn't move it to the Recycle Bin"
 
 
-# ═══════════════════════════════════════ the WRAITH window on Windows ═══════════════════════════════════════
+# ═══════════════════════════════════════ the WRA1TH window on Windows ═══════════════════════════════════════
 
 PROFILE_ID = "{7d3f5a52-6c1b-4b0e-9a6e-3f0d5c9e1a77}"
 
 
 def profile_file():
-    return Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "Windows Terminal" / "Fragments" / "WRAITH" / "wraith.json"
+    return Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "Windows Terminal" / "Fragments" / "WRA1TH" / "wra1th.json"
 
 
 def has_profile():
@@ -155,7 +155,7 @@ def add_profile(command):
     """A see-through profile of its own in Windows Terminal. The person's settings file isn't changed."""
     import json
     f = profile_file()
-    text = json.dumps({"profiles": [{"guid": PROFILE_ID, "name": "WRAITH", "commandline": command, "opacity": 50, "useAcrylic": True, "useAcrylicInTabRow": True, "startingDirectory": "%USERPROFILE%",
+    text = json.dumps({"profiles": [{"guid": PROFILE_ID, "name": "WRA1TH", "commandline": command, "opacity": 50, "useAcrylic": True, "useAcrylicInTabRow": True, "startingDirectory": "%USERPROFILE%",
                                      "background": "#191D27", "foreground": "#EBE5E7", "cursorColor": "#FF3B4E", "selectionBackground": "#5A0F1C", "padding": "10", "scrollbarState": "hidden", "font": {"size": 11}}]}, indent=1)
     try:
         if f.is_file() and f.read_text(encoding="utf-8") == text:
@@ -280,7 +280,7 @@ def leave():
 
 
 def own_window(args):
-    """Opens WRAITH in a window of its own, with the see-through profile. False when this computer has no Windows Terminal."""
+    """Opens WRA1TH in a window of its own, with the see-through profile. False when this computer has no Windows Terminal."""
     import shutil
     wt = shutil.which("wt")
     if not wt:
@@ -290,7 +290,7 @@ def own_window(args):
             (ONCE / "profile").touch()  # so it's removed again
         time.sleep(1.2)  # a Windows Terminal that's open already needs a moment to notice it
     try:
-        subprocess.Popen([wt, "-w", "new", "new-tab", *(["-p", "WRAITH"] if has_profile() else []), "--title", "WRAITH", *(x.replace(";", "\\;") for x in command(["--here", *args]))], close_fds=True)  # a ; would start a second tab
+        subprocess.Popen([wt, "-w", "new", "new-tab", *(["-p", "WRA1TH"] if has_profile() else []), "--title", "WRA1TH", *(x.replace(";", "\\;") for x in command(["--here", *args]))], close_fds=True)  # a ; would start a second tab
         return True
     except OSError:
         return False

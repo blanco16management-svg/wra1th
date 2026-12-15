@@ -7,9 +7,9 @@ import tempfile
 from pathlib import Path
 
 TMP = tempfile.TemporaryDirectory()
-os.environ["WRAITH_HOME"] = TMP.name
+os.environ["WRA1TH_HOME"] = TMP.name
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "wra1th"))
 import toolbox as X  # noqa: E402
 import tui  # noqa: E402
 

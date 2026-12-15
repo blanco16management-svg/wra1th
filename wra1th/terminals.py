@@ -13,7 +13,7 @@ import system
 import tui
 from system import WINDOWS
 
-PROFILE = "WRAITH"  # the see-through profile the Windows installer adds
+PROFILE = "WRA1TH"  # the see-through profile the Windows installer adds
 
 
 def folder():

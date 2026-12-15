@@ -1,5 +1,5 @@
 """
-Terminal UI toolkit for `wraith`, grown from the one in `mac`: colour, layout, keyboard + mouse input, and the reusable screens
+Terminal UI toolkit for `wra1th`, grown from the one in `mac`: colour, layout, keyboard + mouse input, and the reusable screens
 (menus, lists, dashboards, question flows, live command output) every tool is built from.
 Standard library only, so it runs on the python3 that ships with macOS, and in cmd on Windows.
 """
@@ -31,7 +31,7 @@ else:
 HOME = Path.home()
 SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 BODY_TOP = 4  # frame row where a screen's body starts (blank, header, rule, blank)
-STATE_DIR = Path(os.environ.get("WRAITH_HOME") or HOME / ".config" / "wraith")  # a run-once copy keeps its things in its own folder
+STATE_DIR = Path(os.environ.get("WRA1TH_HOME") or HOME / ".config" / "wra1th")  # a run-once copy keeps its things in its own folder
 
 
 # ═══════════════════════════════════════ colour ═══════════════════════════════════════
@@ -784,7 +784,7 @@ def footer(app, w, hints, row):
 
 def chrome(app, w, h, crumbs, body, hints, right=""):
     """Header (brand + breadcrumbs), body, footer with clickable key hints."""
-    head = " " + accent("░▒▓") + b("WRAITH")
+    head = " " + accent("░▒▓") + b("WRA1TH")
     app.hit(1, 0, 11, app.home)
     for cr in crumbs:
         head += accent("  /  ") + cr
@@ -1993,7 +1993,7 @@ class App:
         term.suspend()
         try:
             print()
-            print("  \x1b[1;31m░▒▓WRAITH\x1b[0m  " + (title or "Running"))
+            print("  \x1b[1;31m░▒▓WRA1TH\x1b[0m  " + (title or "Running"))
             print("  $ " + cmd)
             print()
             try:
@@ -2007,7 +2007,7 @@ class App:
                 print(f"  Finished with exit code {code}.")
             if pause:
                 try:
-                    input("  Press Return to go back to WRAITH… ")
+                    input("  Press Return to go back to WRA1TH… ")
                 except (EOFError, KeyboardInterrupt):
                     pass
         finally:

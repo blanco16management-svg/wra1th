@@ -8,12 +8,12 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-os.environ["WRAITH_HOME"] = tempfile.mkdtemp(prefix="wraith-test-")
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "wra1th"))
+os.environ["WRA1TH_HOME"] = tempfile.mkdtemp(prefix="wra1th-test-")
 from readers import case as C, pack, page, rules, scanfile as S  # noqa: E402
 
 here = Path(__file__).resolve().parent.parent
-for f in [*here.glob("*.py"), *here.glob("install.*")]:  # see-through: only the row you're on and the text cursor have something behind them
+for f in [*here.glob("wra1th/*.py"), *here.glob("install.*")]:  # see-through: only the row you're on and the text cursor have something behind them
     n = len(re.findall(r"\[48;|\[7m|\[4[0-7]m|\[10[0-7]m|BackgroundColor|[^a-z_]bg\(", f.read_text(encoding="utf-8")))
     assert n <= {"tui.py": 6, "install.ps1": 1}.get(f.name, 0), f"{f.name} paints a background"
 ids = {t.id for t in C.TOOLS} | {"scan"}
@@ -32,17 +32,17 @@ with tempfile.TemporaryDirectory() as d:
     case = C.Case([f])
     r = case.scan()
     assert len(r.events) == 50, len(r.events)
-    out = S.save(Path(d) / "x.wraith", {"scan": r, **{t.id: p for t, p in r.parts}}, {"name": "History", "kind": case.kind, "note": case.note})
+    out = S.save(Path(d) / "x.wra1th", {"scan": r, **{t.id: p for t, p in r.parts}}, {"name": "History", "kind": case.kind, "note": case.note})
     about, got = S.read(out, ids)
     a, z = json.loads(json.dumps(r.export())), got["scan"].data
     assert [e["title"] for e in r.events][:3] == [x[2] for x in z["events"]][:3] and len(z["events"]) == 50 and [n["events"] for n in a["notes"]] == [n["events"] for n in z["notes"]]
     assert "</script> " not in page.build(got["scan"]) and "Sida å ä ö" in page.build(got["scan"])
-    # a scan from before the new name still opens
-    old = Path(d) / "old.forensic"
-    with zipfile.ZipFile(out) as a_, zipfile.ZipFile(old, "w") as z_:
-        for n in a_.namelist():
-            z_.writestr(n, a_.read(n).replace(b"wraith-scan", b"forensic-scan") if n == "scan.json" else a_.read(n))
-    assert S.is_scan(old) and len(S.read(old, ids)[1]["scan"].data["events"]) == 50
+    for was in ("forensic", "wraith"):  # scans from before the new names still open
+        old = Path(d) / f"old.{was}"
+        with zipfile.ZipFile(out) as a_, zipfile.ZipFile(old, "w") as z_:
+            for n in a_.namelist():
+                z_.writestr(n, a_.read(n).replace(b"wra1th-scan", f"{was}-scan".encode()) if n == "scan.json" else a_.read(n))
+        assert S.is_scan(old) and len(S.read(old, ids)[1]["scan"].data["events"]) == 50
     # the copy for an AI, and the same as spreadsheets
     text, kept, total = pack.text(pack.of(r), "claude", about, "Look at this.")
     assert text.startswith("Look at this.") and kept == total == 50 and "https://example.org/50" in text

@@ -6,8 +6,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-os.environ["WRAITH_HOME"] = tempfile.mkdtemp(prefix="wraith-test-")
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "wra1th"))
+os.environ["WRA1TH_HOME"] = tempfile.mkdtemp(prefix="wra1th-test-")
 import system  # noqa: E402
 import terminals  # noqa: E402
 import time  # noqa: E402
@@ -31,14 +31,14 @@ for tool, least in (("startup", 50), ("connections", 1), ("antivirus", 0), ("log
         print(f"{tool}: {e}")
         assert not least, tool
 print("Windows Terminal:", shutil.which("wt") or "not on this computer")
-assert system.add_profile("wraith.py --here")
+assert system.add_profile("main.py --here")
 data = json.loads(system.profile_file().read_text(encoding="utf-8"))["profiles"][0]
-assert data["name"] == "WRAITH" and data["opacity"] < 100 and system.has_profile()
+assert data["name"] == "WRA1TH" and data["opacity"] < 100 and system.has_profile()
 system.remove_profile()
 assert not system.has_profile()
-if shutil.which("wt"):  # WRAITH opens in its own window, with its own profile
+if shutil.which("wt"):  # WRA1TH opens in its own window, with its own profile
     from commands import Store  # noqa: E402
-    out = Path(os.environ["WRAITH_HOME"]) / "profile.txt"
+    out = Path(os.environ["WRA1TH_HOME"]) / "profile.txt"
     Store().put({"name": "profile", "cmd": f'echo %WT_PROFILE_ID%> "{out}"'})
     assert system.own_window(["run", "profile"])
     end = time.time() + 40
@@ -47,7 +47,7 @@ if shutil.which("wt"):  # WRAITH opens in its own window, with its own profile
     said = out.read_text().strip() if out.exists() else "it never ran"
     print("opened with profile", said)
     assert said.lower() == system.PROFILE_ID.lower(), said
-    started, was = Path(os.environ["WRAITH_HOME"]) / "Mapp; med å", os.getcwd()  # it remembers the folder it was started from
+    started, was = Path(os.environ["WRA1TH_HOME"]) / "Mapp; med å", os.getcwd()  # it remembers the folder it was started from
     started.mkdir()
     os.chdir(started)
     Store().put({"name": "where", "folder": ".", "cmd": f'cd > "{out}2"'})
@@ -62,8 +62,8 @@ if shutil.which("wt"):  # WRAITH opens in its own window, with its own profile
     assert b"Mapp; med" in said, said
     system.remove_profile()
 for shell, cmd in (("cmd", 'echo hello> "{}"'), ("powershell", "Set-Content -LiteralPath '{}' -Value hello")):  # a saved command really runs in its own window
-    out = Path(os.environ["WRAITH_HOME"]) / f"{shell} out.txt"
-    good, why = terminals.launch(cmd.format(out), f"Test & {shell}", os.environ["WRAITH_HOME"], shell)
+    out = Path(os.environ["WRA1TH_HOME"]) / f"{shell} out.txt"
+    good, why = terminals.launch(cmd.format(out), f"Test & {shell}", os.environ["WRA1TH_HOME"], shell)
     assert good, why
     end = time.time() + 40
     while not (out.exists() and "hello" in out.read_text(errors="replace")) and time.time() < end:
@@ -74,7 +74,7 @@ for shell, cmd in (("cmd", 'echo hello> "{}"'), ("powershell", "Set-Content -Lit
 import subprocess  # noqa: E402
 import toolbox as X  # noqa: E402
 import readers.inspect_files  # noqa: E402,F401
-box = Path(os.environ["WRAITH_HOME"]).resolve() / "box"  # the long name, not RUNNER~1
+box = Path(os.environ["WRA1TH_HOME"]).resolve() / "box"  # the long name, not RUNNER~1
 box.mkdir()
 child = subprocess.Popen([sys.executable, "-c", "import socket,time\ns=socket.socket();s.bind(('127.0.0.1',0));s.listen();print(s.getsockname()[1],flush=True)\ntime.sleep(600)"], stdout=subprocess.PIPE, text=True)
 port = int(child.stdout.readline())

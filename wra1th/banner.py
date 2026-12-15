@@ -1,4 +1,4 @@
-"""The banner: WRAITH in molten red, falling apart into ash while sparks rise around it. Only letters and dots are drawn, never a background."""
+"""The banner: WRA1TH in molten red, falling apart into ash while sparks rise around it. Only letters and dots are drawn, never a background."""
 from __future__ import annotations
 
 import math
@@ -13,7 +13,7 @@ GLYPHS = {
     "W": ["111    111", "111    111", "111 11 111", "111 11 111", "1111111111", "1111111111", "1111  1111", "1111  1111", "111    111", "11      11"],
     "R": ["11111111 ", "111111111", "111   111", "111   111", "111111111", "11111111 ", "111 111  ", "111  111 ", "111   111", "111   111"],
     "A": ["   111   ", "  11111  ", " 111 111 ", "111   111", "111   111", "111111111", "111111111", "111   111", "111   111", "111   111"],
-    "I": ["111"] * 10,
+    "1": ["  111  ", " 1111  ", "11111  ", "  111  ", "  111  ", "  111  ", "  111  ", "  111  ", "1111111", "1111111"],
     "T": ["111111111", "111111111"] + ["   111   "] * 8,
     "H": ["111   111", "111   111", "111   111", "111   111", "111111111", "111111111", "111   111", "111   111", "111   111", "111   111"],
 }
@@ -27,7 +27,7 @@ HIGH, SOLID = 14, 12  # the letters are this many pixels high, and solid down to
 INTRO, SWEEP, AWAKE = 1.6, 7.0, 90.0
 
 
-def letters(word="WRAITH"):
+def letters(word="WRA1TH"):
     return ["  ".join(GLYPHS[ch][y] for ch in word) for y in range(10)]
 
 

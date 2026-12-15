@@ -219,7 +219,7 @@ def refuse(pid, name, mine=()):
     if pid in (0, 1, 4) or pid < 0 or base(name) in VITAL:
         return f"{show(name) or 'This'} keeps {'Windows' if WINDOWS else 'the Mac'} running, so it can't be stopped here"
     if pid in mine or pid in (os.getpid(), os.getppid()):
-        return "WRAITH runs inside it, so stopping it would close WRAITH too"
+        return "WRA1TH runs inside it, so stopping it would close WRA1TH too"
     return ""
 
 
@@ -331,7 +331,7 @@ class Programs(Later, ListScreen):
         app = self.app
         card = [b(p["name"]) + muted(f"   number {p['pid']}"), muted(show(short(p["path"])) or "the computer won't say where it is"), muted(f"{strip(self.cpu(p))} processor, {human_size(p['mem'], True)} memory")]
         app.push(ActionScreen(app, self.crumbs + [p["name"]], card, [
-            Action("", "STOP IT", lambda _: ask_to_stop(self, p), "it's part of the system" if p["no"] and "WRAITH" not in p["no"] else "WRAITH runs inside it" if p["no"] else "asks it to close first", danger=True),
+            Action("", "STOP IT", lambda _: ask_to_stop(self, p), "it's part of the system" if p["no"] and "WRA1TH" not in p["no"] else "WRA1TH runs inside it" if p["no"] else "asks it to close first", danger=True),
             Action("", "SHOW THE FILE", lambda _: reveal_program(app, p["path"]), "in Explorer" if WINDOWS else "in Finder"),
             Action("", "COPY THE DETAILS", lambda _: copy(app, f"{p['name']}, number {p['pid']}, {strip(self.cpu(p))} processor, {human_size(p['mem'], True)} memory, {show(p['path']) or 'place unknown'}"))], parent=self, it=p))
 
@@ -442,7 +442,7 @@ class Ports(Later, ListScreen):
         card = [b(f"Port {port}") + muted(f"   {r['name']}, number {r['pid']}"), muted("Can be reached by ") + r["reach"] + muted(f"   ({', '.join(r['at'])})"), muted(show(short(r["path"])))]
         app.push(ActionScreen(app, self.crumbs + [str(port)], card, [
             Action("", f"OPEN {url.upper()[7:]}", lambda _: app.toast("Opened in your browser" if tui.open_path(url) else "Couldn't open your browser", "info"), "in your browser, works when it's a website"),
-            Action("", "STOP THE PROGRAM", lambda _: ask_to_stop(self, r), "it's part of the system" if r["no"] and "WRAITH" not in r["no"] else "WRAITH runs inside it" if r["no"] else "this frees the port", danger=True),
+            Action("", "STOP THE PROGRAM", lambda _: ask_to_stop(self, r), "it's part of the system" if r["no"] and "WRA1TH" not in r["no"] else "WRA1TH runs inside it" if r["no"] else "this frees the port", danger=True),
             Action("", "SHOW THE FILE", lambda _: reveal_program(app, r["path"])),
             Action("", "COPY THE DETAILS", lambda _: copy(app, f"Port {port}: {r['name']}, number {r['pid']}, can be reached by {r['reach']} ({', '.join(r['at'])})"))], parent=self, it=r))
 
@@ -575,7 +575,7 @@ def off_limits(path, home=None, windows=WINDOWS):
     if home == low or home.startswith(low + sep):
         return "Everything you have is in there"
     if inside(own) or own.startswith(low + sep):
-        return "WRAITH itself is in there"
+        return "WRA1TH itself is in there"
     if windows:
         if re.fullmatch(r"[a-z]:", low) or re.match(r"[a-z]:\\(windows|program files|program files \(x86\)|programdata|\$recycle\.bin|system volume information|recovery|boot|efi|users)(\\|$)", low) and not low.startswith(home + sep) or re.match(r"[a-z]:\\(pagefile|hiberfil|swapfile)\.sys$", low):
             return "Windows needs this"
@@ -676,7 +676,7 @@ class Folder(ListScreen):
         try:
             rows = self.scan.listing(self.path)
         except PermissionError:
-            raise RuntimeError("The computer won't let WRAITH read this folder")
+            raise RuntimeError("The computer won't let WRA1TH read this folder")
         except OSError:
             raise RuntimeError("This folder isn't there any more")
         self.refresh = 0 if was else 1
@@ -1115,7 +1115,7 @@ def parse_authenticode(text):
 
 def signature(path):
     if WINDOWS:
-        return parse_authenticode(power("$s=Get-AuthenticodeSignature -LiteralPath $env:WRAITH_FILE;ConvertTo-Json -Compress -InputObject ([pscustomobject]@{Status=[int]$s.Status;Signer=[string]$s.SignerCertificate.Subject})", {"WRAITH_FILE": str(path)}, 60))
+        return parse_authenticode(power("$s=Get-AuthenticodeSignature -LiteralPath $env:WRA1TH_FILE;ConvertTo-Json -Compress -InputObject ([pscustomobject]@{Status=[int]$s.Status;Signer=[string]$s.SignerCertificate.Subject})", {"WRA1TH_FILE": str(path)}, 60))
     path = str(path)
     if path.lower().endswith(".pkg"):
         code, text = call(["/usr/sbin/pkgutil", "--check-signature", path], 60)
@@ -1232,7 +1232,7 @@ class CheckFile(Once):
         try:
             return look_at(self.path)
         except PermissionError:
-            raise RuntimeError("The computer won't let WRAITH read this file")
+            raise RuntimeError("The computer won't let WRA1TH read this file")
         except (OSError, ValueError, plistlib.InvalidFileException):
             raise RuntimeError("This file can't be read")
 
@@ -1490,7 +1490,7 @@ class Servers(ListScreen):
             app.toast(str(e), "err")
             return
         drop = lambda _: app.push(confirm(app, "Servers", f"Remove “{show(s['name'])}” from the list?", lambda: (self.shelf.drop(s), app.pop_to(self), self.reload()), default=False, crumbs=self.crumbs, note="Only this line goes. The server itself isn't touched."))
-        app.push(ActionScreen(app, self.crumbs + [show(s["name"])], [b(show(s["name"])), accent("$ ") + line, muted("saved here" if own else "from ssh's own settings file, which WRAITH only reads")], [
+        app.push(ActionScreen(app, self.crumbs + [show(s["name"])], [b(show(s["name"])), accent("$ ") + line, muted("saved here" if own else "from ssh's own settings file, which WRA1TH only reads")], [
             Action("", "CONNECT", lambda _: self.connect(s), "in a fresh terminal window"), Action("", "TEST IT", lambda _: (self.test(s), "pop")[1], f"knocks once on port {s.get('port') or 22} of that computer"),
             Action("", "COPY THE COMMAND", lambda _: copy(app, line)), Action("", "EDIT", lambda _: (app.pop(), self.edit(dict(s))) and None) if own else None,
             Action("", "REMOVE", drop, danger=True) if own else None], parent=self, it=s))

@@ -18,7 +18,7 @@ IMAGE_EXT = {".dd", ".raw", ".img", ".e01", ".ex01", ".001", ".vhd", ".vmdk", ".
 
 def tool(name):
     if WINDOWS:
-        own = sorted(f for d in (Path.home() / ".config" / "forensic", STATE_DIR) for f in (d / "sleuthkit").glob(f"*/bin/{name}.exe"))
+        own = sorted(f for d in (*(Path.home() / ".config" / n for n in ("forensic", "wraith")), STATE_DIR) for f in (d / "sleuthkit").glob(f"*/bin/{name}.exe"))
         return str(own[-1]) if own else shutil.which(name)
     for d in ("/opt/homebrew/bin", "/usr/local/bin"):
         if os.access(f"{d}/{name}", os.X_OK):
@@ -134,7 +134,7 @@ class Disk:
 
 def spool(proc, progress=None, text="", total=0):
     """Send a program's output to a temporary file, which can be bigger than memory."""
-    f = tempfile.TemporaryFile(prefix="wraith-")
+    f = tempfile.TemporaryFile(prefix="wra1th-")
     n = 0
     for block in iter(lambda: proc.stdout.read(1 << 20), b""):
         f.write(block)

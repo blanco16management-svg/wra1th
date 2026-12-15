@@ -1,5 +1,5 @@
 """The web page (JavaScript) and the terminal (Python) both make the copy for an AI. This checks that they write the same text, letter for letter.
-Run: python3 tests/pack.py [a .wraith file]. It needs node, and skips itself without it."""
+Run: python3 tests/pack.py [a .wra1th file]. It needs node, and skips itself without it."""
 import json
 import os
 import random
@@ -10,10 +10,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent / "wra1th"
 sys.path.insert(0, str(ROOT))
 sys.dont_write_bytecode = True
-os.environ.setdefault("WRAITH_HOME", tempfile.mkdtemp(prefix="wraith-test-"))
+os.environ.setdefault("WRA1TH_HOME", tempfile.mkdtemp(prefix="wra1th-test-"))
 
 from readers import pack, scanfile  # noqa: E402
 from readers.case import TOOLS  # noqa: E402

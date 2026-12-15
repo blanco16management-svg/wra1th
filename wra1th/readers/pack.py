@@ -72,7 +72,7 @@ def full(e):
 
 def head(data, about, kept, total):
     facts = dict(reversed([tuple(x) for x in data["facts"]]))
-    out = ["# DATA FROM A FORENSIC SCAN (made with WRAITH)", ""]
+    out = ["# DATA FROM A FORENSIC SCAN (made with WRA1TH)", ""]
     for k, v in (("Computer", about.get("name") or facts.get("Computer name")), ("Windows", facts.get("Windows")), ("Time zone of the PC", facts.get("Time zone")), ("Scanned", iso(about["made"] * 10 ** 6) if about.get("made") else "")):
         if v:
             out.append(f"{k}: {v}")

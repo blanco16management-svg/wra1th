@@ -21,7 +21,7 @@ from readers.fullscan import SLOW
 from readers.recover import new_folder
 from tui import Body, Col, ListScreen, Menu, Screen, T, accent, ago_long, ask, b, c, choose, chrome, confirm, faint, fit, human_size, item, muted, open_path, plural, reveal, section, short, spinner
 
-quiet = lambda: bool(os.environ.get("WRAITH_QUIET"))  # for tests: don't open the browser
+quiet = lambda: bool(os.environ.get("WRA1TH_QUIET"))  # for tests: don't open the browser
 LEVELS = {"high": ("important", 3), "medium": ("to check", 2), "low": ("small", 1)}
 
 
@@ -369,7 +369,7 @@ def about_of(case, days=None):
 
 def keep(case, r, about):
     """Every scan ends up as one file on the desktop."""
-    stem = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "-", f"WRAITH {about['name']} {time.strftime('%Y-%m-%d %H.%M')}")
+    stem = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "-", f"WRA1TH {about['name']} {time.strftime('%Y-%m-%d %H.%M')}")
     path, n = system.desktop() / (stem + scanfile.EXT), 2
     while path.exists():
         path, n = path.with_name(f"{stem} ({n}){scanfile.EXT}"), n + 1
@@ -417,7 +417,7 @@ class Results(Screen):
         self.app.toast("Opened in your browser")
 
     def sheets(self):
-        name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "-", f"WRAITH {self.about['name']} spreadsheets")
+        name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "-", f"WRA1TH {self.about['name']} spreadsheets")
         where, n = Path.home() / "Downloads" / name, 2
         while where.exists():
             where, n = where.with_name(f"{name} {n}"), n + 1
@@ -597,7 +597,7 @@ class CaseScreen(Screen):
         uses = {tool} if tool != "scan" else {t.id for t in C.TOOLS if t.scan and t.id in case.found and not (days and t.id in SLOW)}
         need = [n for t, n, have in (("deleted", "The Sleuth Kit", disk.ready()), ("memory", "Volatility", memory.ready())) if t in uses and not have]
         if need and tool != "scan" and not (tool == "deleted" and case.found[tool] == "file table"):
-            from wraith import setup_screen
+            from main import setup_screen
             app.push(confirm(app, need[0], f"This tool needs {need[0]}, which is free. Open Settings to install it?", lambda: app.push(setup_screen(app))))
             return
         if "deleted" in uses and case.sudo:

@@ -3,5 +3,9 @@ __pycache__/
 .DS_Store
 *.forensic
 *.wraith
+build/
+dist/
+*.egg-info/
+*.wra1th
 .installed
 .once

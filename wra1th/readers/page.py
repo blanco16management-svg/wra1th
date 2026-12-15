@@ -23,7 +23,7 @@ def build(result, about=None):
     # Evidence decides what's in here, so make sure none of it can close the script tag.
     text = text.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     name = data["about"].get("name") or next((f[1] for f in data["facts"] if f[0] == "Computer name"), "") or (data["evidence"][0]["name"] if data["evidence"] else "")
-    title = " - ".join(x for x in (name, "" if data["tool"] == "scan" else data["title"], "WRAITH") if x)
+    title = " - ".join(x for x in (name, "" if data["tool"] == "scan" else data["title"], "WRA1TH") if x)
     page = TEMPLATE.read_text(encoding="utf-8")
     before, after = page.split("__DATA__")
     return before.replace("__TITLE__", html.escape(title)) + text + after

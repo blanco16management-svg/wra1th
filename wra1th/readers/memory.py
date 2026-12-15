@@ -13,8 +13,8 @@ from pathlib import Path
 from tui import STATE_DIR
 from .common import Problem, Result, count, head, win_name
 
-OLD = Path.home() / ".config" / "forensic"  # where it was installed before this tool was called WRAITH
-HOME = OLD if (OLD / "volatility").is_dir() and not (STATE_DIR / "volatility").is_dir() else STATE_DIR
+OLD = [Path.home() / ".config" / n for n in ("wraith", "forensic")]  # where it was installed before this tool was called WRA1TH
+HOME = next((d for d in (STATE_DIR, *OLD) if (d / "volatility").is_dir()), STATE_DIR)
 VOL = HOME / "volatility" / ("Scripts/vol.exe" if os.name == "nt" else "bin/vol")
 EXPLAIN = {
     "what": "The programs, connections and services that were active in the moment the memory was copied, including some that had already ended or tried to hide.",

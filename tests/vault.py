@@ -5,14 +5,15 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "wra1th"))
 TMP = tempfile.TemporaryDirectory()
-os.environ["WRAITH_HOME"] = str(Path(TMP.name) / "state")
+os.environ["WRA1TH_HOME"] = str(Path(TMP.name) / "state")
 import io  # noqa: E402
 import tarfile  # noqa: E402
 import vault as V  # noqa: E402
 
 V.self_check()
+assert V.MAGIC == b"WRAITHLOCK1\n" and V.EXT == ".wlock", "files locked before the new name must keep opening"
 home = Path(TMP.name).resolve() / "box"
 src = home / "Hemligt å ä ö"
 (src / "empty").mkdir(parents=True)

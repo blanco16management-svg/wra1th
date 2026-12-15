@@ -1,4 +1,4 @@
-"""The .wraith file: everything a scan found, in one file. Make it on one computer, read it on another.
+"""The .wra1th file: everything a scan found, in one file. Make it on one computer, read it on another.
 
 It's a ZIP with scan.json (what was scanned) and one results/….json per tool. Files can come from anybody,
 so nothing in them is trusted: the contents are checked and cleaned before they reach the screen or a page."""
@@ -14,8 +14,8 @@ from pathlib import Path
 
 from .common import CONTROL, Problem
 
-FORMATS, VERSION, EXT = ("wraith-scan", "forensic-scan"), 1, ".wraith"  # scans from before the new name still open
-ENDINGS = (EXT, ".forensic")
+FORMATS, VERSION, EXT = ("wra1th-scan", "wraith-scan", "forensic-scan"), 1, ".wra1th"  # scans made under the old names still open
+ENDINGS = (EXT, ".wraith", ".forensic")
 LIMIT = 600 << 20  # unpacked size of one result
 
 
@@ -60,7 +60,7 @@ def is_scan(path):
 
 def read(path, tools):
     """(about, {tool: Saved})"""
-    broken = Problem(f"{Path(path).name} isn't a WRAITH scan, or it's damaged.")
+    broken = Problem(f"{Path(path).name} isn't a WRA1TH scan, or it's damaged.")
     try:
         with zipfile.ZipFile(path) as z:
             def part(name, limit):
@@ -75,7 +75,7 @@ def read(path, tools):
             if meta.get("format") not in FORMATS:
                 raise broken
             if int(meta.get("version", 0)) > VERSION:
-                raise Problem("This scan was made with a newer WRAITH. Type: wraith update")
+                raise Problem("This scan was made with a newer WRA1TH. Type: wra1th update")
             out = {t: Saved(check(part(f"results/{t}.json", LIMIT))) for t in meta.get("results", []) if t in tools}
     except Problem:
         raise
