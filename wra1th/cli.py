@@ -309,6 +309,11 @@ def look(tool, words, o):
     if o.page:
         return open_page(page.save(r, about["name"], about))
     total = len(data["events"])
+    if not total:
+        say(f"\n  Nothing to show. {r.title}: nothing in {X.show(about['name'])}.")
+        for x in data["warnings"][:6]:
+            say("  " + c("! ", tui.T.yellow) + muted(X.show(x)))
+        return 1
     say()
     say("  " + b(f"{len(keep):,}") + (muted(f" of {total:,}") if len(keep) != total else "") + b(f" {r.unit}") + muted(f"   {r.title}, {X.show(about['name'])}" + (f", with “{X.show(find)}”" if find else "") + (f", the last {o.days} days" if o.days else "")))
     loud = [i for i in keep if not data["kinds"][data["events"][i][1]].get("dim")]
@@ -450,6 +455,8 @@ def open_one(words, o):
             return open_page(page.save(r, about["name"], about))
         summary(r, about, results, path)
         return 0
+    if holds(path):
+        return look(find_tool(holds(path)), [path], o)
     with Progress() as step:
         step(0, "Looking…")
         case = C.Case([path], step)
@@ -458,6 +465,16 @@ def open_one(words, o):
     say()
     table([("TYPE THIS", 70, lambda t: f"wra1th {word_for(t)} {quoted([path])}".rstrip()), ("AND YOU GET", 30, lambda t: C.BY_ID[t].name), ("FROM", 999, lambda t: muted(case.found[t]))], list(case.found))
     return 0
+
+
+def holds(path):
+    """The command that shows what's in a JSON file, or nothing for any other file."""
+    from readers import jsonfiles, scanfile
+    path = path.strip("\"'")
+    if not path.lower().endswith(jsonfiles.ENDS) or not os.path.isfile(path) or scanfile.is_scan(path):
+        return ""
+    kind = jsonfiles.what(path, True)
+    return "history" if kind == "history" else "json" if kind else ""
 
 
 def word_for(tool):

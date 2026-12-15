@@ -105,8 +105,9 @@ elif how == "easy":
     show("back at the menu", 20, "What do you want to do?")
     answer("1", "Websites")
     answer("1", "Press enter for this PC")
-    answer("", "to", 240)
-    answer("0", "What do you want to do?") if "What do you want" not in text() else None
+    answer("", "Press enter to go on", 240)  # a new PC has no history
+    answer("", "Websites")
+    answer("0", "What do you want to do?")
     print("the menu with numbers works")
     p.terminate(force=True)
 else:

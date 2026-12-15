@@ -110,6 +110,17 @@ assert code == 0 and (box / "my scan.wra1th").exists() and 'wra1th open "my scan
 assert run("scan", "History", "--out", "my scan.wra1th")[0] == 1, "nothing may be overwritten"
 assert "20 of 60" in run("history", "my scan.wra1th", "youtube")[1] and run("open", "my scan.wra1th")[0] == 0
 
+# ── JSON, in and out ──
+(box / "export.json").write_text(json.dumps([{"url": "https://www.youtube.com/watch?v=1", "title": "Sökt video", "visit_count": 2, "last_visit": "2026-12-01T10:00:00Z", "browser": "Chrome"}, {"url": "https://example.org/", "title": "Other", "visit_count": 1, "last_visit": "2026-12-02T10:00:00Z", "browser": "Edge"}]), encoding="utf-16")  # what PowerShell 5 writes with >
+(box / "events.json").write_text('[{"TimeCreated": "2026-12-01T10:00:00Z", "Message": "Log cleared"}, {"TimeCreated": "2026-12-02T10:00:00Z", "Message": "Signed in"}]', encoding="utf-8")
+(box / "empty.json").write_text('{"nothing": "here"}', encoding="utf-8")
+for argv in (("history", "export.json"), ("open", "export.json"), ("export.json",)):
+    assert "Sökt video" in run(*argv)[1] and run(*argv)[0] == 0, argv
+assert "Log cleared" in run("open", "events.json")[1] and "Log cleared" in run("json", "events.json")[1] and "Traceback" not in run("empty.json")[1]
+assert run("history", "History", "youtube", "--out", "found.json")[0] == 0 and "20 events" in run("history", "found.json")[1] and run("open", "found.json")[0] == 0
+code, text = run("history", "export.json", "--json", screen=False)
+assert code == 0 and json.loads(text)["results"][0]["events"][0]["title"] == "Sökt video"
+
 
 # ── the menu with numbers ──
 def play(*answers):
@@ -137,6 +148,8 @@ assert "What do you want to do?" in text and "60 events" in text and "20 of 60" 
 text = play("7", "hello?", "w1 history History youtube", "2", "", "0")
 assert "There's no 7" in text and "no command or file" in text and "20 of 60" in text
 assert "Pick a number" not in play("0") and "isn't there" in play("3", "3", "gone.exe", "", "0", "0") and play("4", "5", "0", "0").count("YOU CAN ADD") == 1
+text = play("1", "5", "export.json", "1", "other", "3", "0", "0", "0")
+assert "Next time you can also type:  wra1th history export.json" in text and "1 of 2" in text and list(box.glob("WRA1TH history *.json")), text
 play()  # the window closes in the middle
 
 # ── for real, with the output going to another program ──

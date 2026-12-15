@@ -18,7 +18,7 @@ MENU = [
         ("Programs that were started", "programs", [("pc", "Which folder, drive or scan?")]),
         ("USB sticks and phones that were plugged in", "usb", [("pc", "Which folder, drive or scan?")]),
         ("Scan everything and save it as one file", "scan", [("pc", "Which folder or drive?")]),
-        ("Open a file or a scan you saved", "open", [("file", "Which file?")]),
+        ("Open a JSON file or a saved scan", "open", [("file", "Which file?")]),
         ("Copy the newest scan for ChatGPT or Claude", "ai", [])]),
     ("Check this computer", "what's slow, full or not working", [
         ("What slows it down?", "running", []),
@@ -40,7 +40,7 @@ MENU = [
         ("Everything you can type", "help", []),
         ("The big menu with arrows", "menu", [])]),
 ]
-AFTER = {"history": True, "programs": True, "usb": True, "open": False}  # these have a follow-up: search, all, save, read
+AFTER = {"history", "json", "programs", "usb"}  # these have a follow-up: search, all, save, read
 
 
 class Leave(Exception):
@@ -180,12 +180,14 @@ def menu():
                         say("\n  The scan goes on in the new window.")
                         continue
                     say("\n  Windows said no, so those are left out.")
+                if cmd == "open" and cli.holds(words[1]):
+                    words[0] = cli.holds(words[1])
                 say()
                 code = start(words)
                 if cmd in ("menu", "help"):
                     continue
                 say(muted(f"\n  Next time you can also type:  {show(words)}"))
-                if code == 0 and AFTER.get(cmd):
+                if code == 0 and words[0] in AFTER:
                     more(words)
                 else:
                     read("Press enter to go on")
