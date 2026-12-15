@@ -79,14 +79,14 @@ def answer(words, until, wait=60):
 
 
 if how == "once":
-    show("after the download", 240, "What do you want to do?")
+    show("after the download", 240, "SCAN THIS PC")
     folder = glob.glob(os.path.join(os.environ["TEMP"], "wra1th-*", "app"))
     assert len(folder) == 1, folder
-    p.write("0\r")
+    p.write("q")
     end = time.time() + 15
     while p.isalive() and time.time() < end:
         time.sleep(0.2)
-    assert not p.isalive(), "0 should quit"
+    assert not p.isalive(), "q should quit"
     end = time.time() + 40
     while os.path.exists(os.path.dirname(folder[0])) and time.time() < end:
         time.sleep(1)
