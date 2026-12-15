@@ -47,6 +47,7 @@ jobs:
           Start-Sleep 12
           foreach ($was in 'wraith', 'forensic') { if ((Test-Path "$env:LOCALAPPDATA\$was") -or (Test-Path "$apps\$was.cmd")) { throw "$was is still there" } }
       - name: Type commands in PowerShell
+        if: ${{ !cancelled() }}
         shell: powershell
         run: |
           $ErrorActionPreference = 'Continue'
@@ -62,6 +63,15 @@ jobs:
           wra1th check "$env:SystemRoot\System32\notepad.exe"; Ok check
           wra1th startup -Last 10; Ok startup
           wra1th logins -Last 5; Ok logins
+          wra1th nonsense
+          if ($LASTEXITCODE -ne 1) { throw 'a wrong command should say so' }
+          exit 0
+      - name: JSON files in PowerShell
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          function Ok($what) { if ($LASTEXITCODE) { throw $what } }
           mkdir "$env:TEMP\Askar i Mapp" -Force | Out-Null
           cd "$env:TEMP\Askar i Mapp"
           $name = 'S' + [char]0xF6 + 'kt'   # an o with dots, in the old code page PowerShell 5 reads
@@ -72,15 +82,15 @@ jobs:
           if ($back.results[0].events[0].title -ne "$name video") { throw 'JSON title' }
           wra1th history history.json --out saved.json; Ok 'save JSON'
           wra1th open saved.json; Ok 'open saved JSON'
-          wra1th nonsense
-          if ($LASTEXITCODE -ne 1) { throw 'a wrong command should say so' }
-          exit 0
       - name: Checks
+        if: ${{ !cancelled() }}
         shell: powershell
         run: |
           $py = "$env:LOCALAPPDATA\wra1th\python\tools\python.exe"
-          foreach ($t in 'check', 'json_files', 'cli', 'toolbox', 'vault', 'pack', 'windows') { & $py -X utf8 "tests\$t.py"; if ($LASTEXITCODE) { throw "tests\$t.py" } }
+          foreach ($t in 'check', 'json_files', 'cli', 'toolbox', 'vault', 'pack', 'windows') { & $py -X utf8 "tests\$t.py"; if ($LASTEXITCODE) { $bad += " $t" } }
+          if ($bad) { throw "these failed:$bad" }
       - name: Scan this PC
+        if: ${{ !cancelled() }}
         shell: cmd
         run: |
           set "PATH=%LOCALAPPDATA%\Microsoft\WindowsApps;%PATH%"
@@ -88,12 +98,14 @@ jobs:
           dir "%USERPROFILE%\Desktop\*.wra1th" || exit /b 1
           call wra1th scan --quick || exit /b 1
       - name: The menus
+        if: ${{ !cancelled() }}
         shell: cmd
         run: |
           python -m pip install -q pywinpty pyte
           python -X utf8 tests\windows_menu.py easy powershell -NoProfile -Command wra1th || exit /b 1
           python -X utf8 tests\windows_menu.py menu cmd /c "%LOCALAPPDATA%\Microsoft\WindowsApps\wra1th.cmd" menu
       - name: Update the way older versions do
+        if: ${{ !cancelled() }}
         shell: cmd
         run: |
           curl -fsSL "%RAW%/install.cmd" -o "%TEMP%\forensic-install.cmd" || exit /b 1
@@ -102,6 +114,7 @@ jobs:
           set "WRA1TH_MODE="
           powershell -NoProfile -ExecutionPolicy Bypass -Command "$env:WRAITH_MODE='update'; irm %RAW%/install.ps1 | iex; exit $LASTEXITCODE"
       - name: Run once, in a folder with spaces and letters
+        if: ${{ !cancelled() }}
         shell: powershell
         run: |
           $env:HAD_WRA1TH = '1'
@@ -110,6 +123,7 @@ jobs:
           python -X utf8 tests\windows_menu.py once powershell -NoProfile -ExecutionPolicy Bypass -Command "`$env:WRA1TH_MODE='once'; irm $env:SITE | iex"
           if ($LASTEXITCODE) { throw 'run once' }
       - name: PowerShell 7
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $env:WRA1TH_MODE = 'update'
@@ -118,6 +132,7 @@ jobs:
           wra1th ports 445
           if ($LASTEXITCODE) { throw 'pwsh command' }
       - name: Uninstall
+        if: ${{ !cancelled() }}
         shell: powershell
         run: |
           & "$env:LOCALAPPDATA\Microsoft\WindowsApps\wra1th.cmd" uninstall
@@ -125,6 +140,7 @@ jobs:
           if (Test-Path "$env:LOCALAPPDATA\wra1th\app") { throw 'still there' }
           foreach ($n in 'wra1th', 'w1') { if (Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\$n.cmd") { throw "$n is still there" } }
       - name: With pip
+        if: ${{ !cancelled() }}
         shell: powershell
         run: |
           python -m pip install -q --disable-pip-version-check .

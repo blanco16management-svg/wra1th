@@ -9,3 +9,4 @@ dist/
 *.wra1th
 .installed
 .once
+uv.lock
