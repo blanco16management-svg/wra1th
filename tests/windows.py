@@ -50,7 +50,7 @@ if shutil.which("wt"):  # WRAITH opens in its own window, with its own profile
     started, was = Path(os.environ["WRAITH_HOME"]) / "Mapp; med å", os.getcwd()  # it remembers the folder it was started from
     started.mkdir()
     os.chdir(started)
-    Store().put({"name": "where", "cmd": f'cd > "{out}2"'})
+    Store().put({"name": "where", "folder": ".", "cmd": f'cd > "{out}2"'})
     assert system.own_window([f"--at={started}", "run", "where"])
     os.chdir(was)
     end = time.time() + 40
