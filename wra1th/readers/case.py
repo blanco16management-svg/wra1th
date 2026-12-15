@@ -18,7 +18,7 @@ from .network import is_capture
 
 Tool = namedtuple("Tool", "id module name desc words group scan")
 TOOLS = [
-    Tool("browsers", "browsers", "Browser history", "Sites, searches and downloads from Chrome, Edge, Firefox, Safari and more", "history web chrome safari firefox edge search download internet", "Windows and web", True),
+    Tool("browsers", "browsers", "Browser history", "Sites, searches and downloads from Chrome, Edge, Firefox, Safari and more, also saved as JSON", "history web chrome safari firefox edge search download internet takeout youtube", "Windows and web", True),
     Tool("programs", "programs", "Programs run", "What was started, when, how often and by whom", "execution prefetch userassist amcache shimcache bam exe started", "Windows and web", True),
     Tool("opened", "opened", "Files opened", "Documents and folders somebody opened, even if they're gone now", "lnk recent jumplist shortcuts documents", "Windows and web", True),
     Tool("usb", "usb", "USB devices", "Sticks, disks and phones that were plugged in", "usbstor stick drive devices setupapi", "Windows and web", True),
@@ -34,6 +34,7 @@ TOOLS = [
     Tool("hidden", "hidden", "Hidden files", "Files buried inside other files. Saves them for you", "binwalk stego carve embedded zip ctf extract", "Files and photos", False),
     Tool("files", "inspect_files", "File inspector", "What files really are, fingerprints, authors, disguises", "hash sha256 md5 magic type metadata pdf office exe entropy", "Files and photos", False),
     Tool("photos", "photos", "Photo details", "When, where and with which camera pictures were taken", "exif gps camera location jpeg heic map", "Files and photos", True),
+    Tool("json", "jsonfiles", "JSON file", "Any JSON with dates in it: event logs, program lists and results from other tools", "json jsonl ndjson convertto-json evtxecmd pecmd hayabusa chainsaw", "Files and photos", True),
     Tool("text", "textfind", "Text finder", "Addresses, e-mail, commands and CTF flags inside any file", "strings base64 flag url email ip", "Files and photos", False),
     Tool("memory", "memory", "Memory dump", "Programs, connections and hidden code in a copy of a PC's memory", "ram volatility vmem malware process dump", "Memory and network", True),
     Tool("network", "network", "Network traffic", "Sites, name lookups, downloads and passwords in a recording", "pcap wireshark tcpdump dns http packets", "Memory and network", True),
@@ -90,7 +91,7 @@ class Case:
         mine = [x for u in user_folders(root) for n in PERSONAL for x in [child(u, n)] if x and x.is_dir()]
         step(0.7, "Looking through personal folders…")
         self.files(mine, progress)
-        dbs = [f for _, f, _ in web] + ev["activities"]
+        dbs = [f for k, f, _ in web if k != "json"] + ev["activities"]
         if dbs:
             self.put("records", count(len(dbs), "database"), dbs)
         self.mounted(root)
@@ -150,9 +151,9 @@ class Case:
 
     # ── loose files and folders ──
     def folder(self, progress):
-        from . import browsers
+        from . import browsers, jsonfiles
         ev = gather([p for p in self.paths if not is_device(p)]) if any(not is_device(p) for p in self.paths) else None
-        everything, images, dumps, caps, tables, dbs = [], [], [], [], [], []
+        everything, images, dumps, caps, tables, dbs, lists, web = [], [], [], [], [], [], [], []
         for p in self.paths:
             if is_device(p):
                 images.append(p)
@@ -161,8 +162,11 @@ class Case:
             for f in [p] if p.is_file() else walk(p, depth=12):
                 everything.append(f)
                 h = head(f, 48)
+                says = jsonfiles.what(f, asked=f == p)
                 if h[:16] == SQLITE_MAGIC:
                     dbs.append(f)
+                elif says:
+                    lists += [f] if says not in ("history", "result") else []
                 elif is_capture(f):
                     caps.append(f)
                 elif is_memory(f):
@@ -180,6 +184,8 @@ class Case:
             self.put("deleted", ", ".join(x for x in (count(len(images), "disk image") if images and self.kind != "Drive" else "the whole drive" if images else "", "file table" if tables else "") if x), images + tables)
         if dbs:
             self.put("records", count(len(dbs), "database"))
+        if lists:
+            self.put("json", count(len(lists), "file"), lists)
         if dumps:
             self.put("memory", count(len(dumps), "memory dump"), dumps)
         if caps:
@@ -192,7 +198,7 @@ class Case:
             one = len(self.paths) == 1 and self.paths[0].is_file()
             self.kind = identify(head(self.paths[0], 1024))[0] if one else ("Drive" if os.path.ismount(self.paths[0]) else "Folder") if len(self.paths) == 1 else f"{len(self.paths)} items"
             if one:
-                special = "Disk image" if images else "Memory dump" if dumps else "Network recording" if caps else "File table" if tables else ""
+                special = "Disk image" if images else "Memory dump" if dumps else "Network recording" if caps else "File table" if tables else "Browser history" if web and not dbs else "JSON file" if lists else ""
                 self.kind = special or {"Unknown": "File"}.get(self.kind, self.kind)
                 self.note = size(self.paths[0].stat().st_size)
             else:

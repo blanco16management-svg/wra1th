@@ -1,4 +1,4 @@
-"""Browser history: visits, searches and downloads from Chrome-type browsers, Firefox and Safari."""
+"""Browser history: visits, searches and downloads from Chrome-type browsers, Firefox, Safari, and history somebody saved as JSON."""
 from __future__ import annotations
 
 import calendar
@@ -9,15 +9,17 @@ from collections import defaultdict
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from . import jsonfiles
 from .common import (Problem, Result, child, count, db_tables, mac_absolute, owner, rows, size, span, sqlite_copy,
                      tables, unix, user_folders, walk, webkit, win_name, windows_root)
 
 EXPLAIN = {
     "what": "Every page the browser remembers, in the order it was opened, plus searches and downloads.",
     "where": "Chrome, Edge, Brave and Opera keep it in a file called History. Firefox uses places.sqlite, Safari uses History.db. "
-             "All three are ordinary SQLite databases.",
+             "All three are ordinary SQLite databases. History saved as JSON works too: from Google Takeout, a browser extension or BrowsingHistoryView.",
     "careful": "Chrome-type browsers forget visits after about 90 days. Private windows are never saved. “Open for” counts the "
-               "time until the tab moved on, even if nobody was looking; “In view” is the time the page was actually in front.",
+               "time until the tab moved on, even if nobody was looking; “In view” is the time the page was actually in front. "
+               "A JSON file is easy to change, and often holds only the last visit to each page.",
 }
 
 CHROMIUM = [
@@ -29,7 +31,9 @@ BY_PATH = [("google/chrome", "Chrome"), ("microsoft/edge", "Edge"), ("microsoft 
            ("opera", "Opera"), ("vivaldi", "Vivaldi"), ("chromium", "Chromium"), ("firefox", "Firefox"), ("safari", "Safari")]
 
 
-def detect(path):
+def detect(path, asked=False):
+    if jsonfiles.what(path, asked) == "history":
+        return "json"
     t = db_tables(path)
     if {"urls", "visits"} <= t:
         return "chromium"
@@ -44,7 +48,7 @@ def find(path):
     """[(kind, file, label)] for one file, a folder, or a Windows drive."""
     p = Path(path)
     if p.is_file():
-        k = detect(p)
+        k = detect(p, asked=True)
         return [(k, p, label_for(p, k))] if k else []
     out, root = [], windows_root(p)
     if root:
@@ -67,15 +71,20 @@ def find(path):
                 f = prof / "places.sqlite"
                 if f.is_file() and detect(f):
                     out.append(("firefox", f, f"Firefox, {prof.name.split('.', 1)[-1]} ({user.name})"))
+            for name in ("Downloads", "Desktop", "Documents"):  # history somebody saved
+                base = child(user, name)
+                out += [("json", f, label_for(f, "json")) for f in (walk(base, limit=20000, depth=6) if base else ()) if jsonfiles.what(f) == "history"]
         return out
     for f in walk(p, depth=10):
-        if f.suffix.lower() in ("", ".sqlite", ".db") and (k := detect(f)):
+        if f.suffix.lower() in ("", ".sqlite", ".db", *jsonfiles.ENDS) and (k := detect(f)):
             out.append((k, f, label_for(f, k)))
     return out
 
 
 def label_for(path, kind):
     low = str(path).replace("\\", "/").lower()
+    if kind == "json":
+        return f"JSON, {path.parent.name}/{path.name}"
     name = next((n for frag, n in BY_PATH if frag in low), {"firefox": "Firefox", "safari": "Safari"}.get(kind, "Chrome-type browser"))
     who = owner(path) if "appdata" in low else ""
     return f"{name}, {path.name}" + (f" ({who})" if who else "")
@@ -157,13 +166,13 @@ def kinds(res):
 
 
 def run(paths, progress=None):
-    res = Result("browser", "Browser history", unit="events", group="Sites", explain=EXPLAIN, undated="No visit time",
+    res = Result("browsers", "Browser history", unit="events", group="Sites", explain=EXPLAIN, undated="No visit time",
                  undated_why="The browser kept these addresses but not when they were opened.")
     kinds(res)
     found = [x for p in paths for x in find(p)]
     if not found:
         raise Problem("No browser history in there. I look for Chrome's, Edge's, Brave's or Opera's History, Firefox's "
-                      "places.sqlite and Safari's History.db.")
+                      "places.sqlite, Safari's History.db, and history saved as JSON, also by Google Takeout.")
     flags = {"kept": [], "login": [], "plain": [], "local": [], "stopped": [], "synced": []}
     for i, (kind, path, label) in enumerate(found):
         if progress:
@@ -171,8 +180,11 @@ def run(paths, progress=None):
         src = label if len(found) > 1 else None
         before = len(res.events)
         try:
-            with sqlite_copy(path) as con:
-                {"chromium": chromium, "firefox": firefox, "safari": safari}[kind](res, con, path, src, i, flags)
+            if kind == "json":
+                jsonfiles.history(res, path, src, i, flags, lambda x: progress((i + x) / len(found), f"Reading {label}…") if progress else None)
+            else:
+                with sqlite_copy(path) as con:
+                    {"chromium": chromium, "firefox": firefox, "safari": safari}[kind](res, con, path, src, i, flags)
         except Problem as e:
             if len(found) == 1:
                 raise

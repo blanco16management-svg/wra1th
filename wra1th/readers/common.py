@@ -71,6 +71,40 @@ def local_naive(year, month, day, hour=0, minute=0, second=0):
         return None
 
 
+def stamp(us):
+    """2026-12-15T20:00:00.123456Z, for a file that computers read too."""
+    from datetime import datetime, timedelta
+    try:
+        return None if us is None else (datetime(1970, 1, 1) + timedelta(microseconds=us)).isoformat() + "Z"
+    except OverflowError:
+        return None
+
+
+ISO = re.compile(r"\s*(\d{4})([-/]?)(\d\d?)\2(\d\d?)(?:(?:\s*T\s*|\s+)(\d\d?):?(\d\d)(?::?(\d\d)(?:[.,](\d+))?)?\s*(Z|UTC|GMT|[+-]\d\d(?::?\d\d)?)?)?\s*(?:\[[\w/+-]+\])?\s*$", re.I)
+
+
+def moment(year, month, day, hour=0, minute=0, second=0, us=0, zone=None, utc=False):
+    """Microseconds since 1970 for a date as people write it. zone: Z or +01:00. Without one it's this computer's time, unless utc."""
+    from datetime import datetime, timedelta
+    if not zone and not utc:
+        t = local_naive(year, month, day, hour, minute, second)
+        return None if t is None else t + us
+    try:
+        t = (datetime(year, month, day, hour, minute, min(second, 59)) - datetime(1970, 1, 1)) // timedelta(microseconds=1) + us
+    except (ValueError, OverflowError):
+        return None
+    m = re.match(r"([+-])(\d\d):?(\d\d)?", zone or "")
+    return t - (int(m[2]) * 60 + int(m[3] or 0)) * 60 * 10 ** 6 * (-1 if m[1] == "-" else 1) if m else t
+
+
+def from_iso(text, utc=False):
+    """2026-12-15T20:00:00.123Z, 2026-12-15 20:00 and their relatives. None when it's something else."""
+    m = ISO.match(text) if len(text) < 80 else None
+    if not m or not m[2] and (len(m[3]) < 2 or len(m[4]) < 2 or not m[5]):  # 20261215T200000 is a time, 20261215 only a number
+        return None
+    return moment(int(m[1]), int(m[3]), int(m[4]), int(m[5] or 0), int(m[6] or 0), int(m[7] or 0), int((m[8] or "")[:6].ljust(6, "0")), m[9], utc)
+
+
 def span(us):
     """How long something lasted, in words."""
     if not us or us < 0:
