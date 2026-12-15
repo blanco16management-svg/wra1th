@@ -16,6 +16,10 @@ def is_device(path):
     return str(path).startswith(("/dev/", "\\\\.\\"))
 
 
+if WINDOWS:
+    os.environ.pop("PSModulePath", None)  # started from PowerShell 7, this makes the older PowerShell lose half its commands. Without it, it finds its own
+
+
 def computer():
     return platform.node().split(".")[0] or "computer"
 

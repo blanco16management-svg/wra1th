@@ -24,7 +24,7 @@ class Window:
     """A terminal nobody sees. Everything it shows is kept, with the time."""
 
     def __init__(self, argv, cols, rows, cwd, env):
-        self.size, self.log, self.start = (cols, rows), [], time.time()
+        self.size, self.log, self.start, self.mark = (cols, rows), [], time.time(), 0
         if WINDOWS:
             import threading
             import winpty
@@ -50,7 +50,7 @@ class Window:
 
     def wait(self, quiet=1.2, most=60):
         """Until it has said something and then been quiet for a moment."""
-        begin, had = time.time(), len(self.log)
+        begin, had = time.time(), self.mark
         last = begin
         while time.time() - begin < most:
             n = len(self.log)
@@ -74,6 +74,7 @@ class Window:
             self.wait(slow, 1)
         if enter:
             time.sleep(0.35)
+            self.mark = len(self.log)
             self.send("\r")
 
     def send(self, text):
@@ -94,15 +95,17 @@ def record(out):
     demo.scan(box / "MILA-PC.wra1th")
     demo.history(box / "History")
     (box / "invoice.pdf.exe").write_bytes((Path(os.environ["SystemRoot"], "System32", "where.exe") if WINDOWS else Path("/bin/ls")).read_bytes()[:40000])
+    run = box / "start.py"  # the name of the computer is invented too
+    run.write_text(f"import platform, runpy, sys\nplatform.node = lambda: 'MILA-PC'\nsys.argv[0] = {str(MAIN)!r}\nsys.path.insert(0, {str(MAIN.parent)!r})\nrunpy.run_path({str(MAIN)!r}, run_name='__main__')\n", encoding="utf-8")
     env = {**os.environ, "WRA1TH_HOME": str(home / "settings"), "WRA1TH_QUIET": "1", "TERM": "xterm-256color", "COLORTERM": "truecolor", "PYTHONUTF8": "1"}
     if WINDOWS:
         demo.history(home / "AppData/Local/Google/Chrome/User Data/Default/History")
         env.update(LOCALAPPDATA=str(home / "AppData/Local"), USERPROFILE=str(home), WT_SESSION="1")
-        (box / "start.ps1").write_text(f"function global:prompt {{ \"PS $($PWD.Path)> \" }}\nfunction global:wra1th {{ & '{sys.executable}' -X utf8 '{MAIN}' @args }}\nClear-Host\n", encoding="utf-8")
+        (box / "start.ps1").write_text(f"function global:prompt {{ \"PS $($PWD.Path)> \" }}\nfunction global:wra1th {{ & '{sys.executable}' -X utf8 '{run}' @args }}\nClear-Host\n", encoding="utf-8")
         shell = ["powershell", "-NoLogo", "-NoProfile", "-NoExit", "-ExecutionPolicy", "Bypass", "-File", str(box / "start.ps1")]
     else:
         env.update(HOME=str(home), PS1="$ ")
-        (home / "wra1th").write_text(f"#!/bin/sh\nexec {sys.executable} -X utf8 '{MAIN}' \"$@\"\n")
+        (home / "wra1th").write_text(f"#!/bin/sh\nexec {sys.executable} -X utf8 '{run}' \"$@\"\n")
         (home / "wra1th").chmod(0o755)
         env["PATH"] = f"{home}:{env['PATH']}"
         shell = ["/bin/sh"]
@@ -125,8 +128,26 @@ def record(out):
     shot("scan", 112, 22, "wra1th open MILA-PC.wra1th")
     shot("history", 112, 18, "wra1th history History shader" if not WINDOWS else "wra1th history shader")
     shot("check", 92, 15, "wra1th check invoice.pdf.exe")
-    shot("ports", 100, 20, "wra1th ports")
-    shot("big", 120, 36, "wra1th menu", lambda w: (time.sleep(4), w.wait(0.2, 1)))
+    shot("online", 92, 12, "wra1th online")
+    shot("big", 112, 30, "wra1th menu", lambda w: w.wait(60, 5))
+    web_page(box / "MILA-PC.wra1th", out)
+
+
+def web_page(scan, out):
+    """The same scan as a web page, seen in a real browser."""
+    sys.path.insert(0, str(MAIN.parent))
+    import scanning
+    from readers import page
+    about, _, r = scanning.read_scan(scan)
+    html = page.build(r, about)
+    (out / "page.html").write_text(html, encoding="utf-8")
+    chrome = next((p for p in (Path(os.environ.get("ProgramFiles", "")) / "Google/Chrome/Application/chrome.exe", Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft/Edge/Application/msedge.exe") if p.is_file()), None)
+    for look in ("dark", "light") if chrome else ():
+        one = out / f"page-{look}.html"
+        one.write_text(html.replace('theme(store.get("theme") ||', f'theme("{look}" ||'), encoding="utf-8")
+        subprocess.run([str(chrome), "--headless=new", "--disable-gpu", "--no-first-run", "--hide-scrollbars", "--force-device-scale-factor=2", "--window-size=1280,900", f"--user-data-dir={tempfile.mkdtemp()}",
+                        f"--screenshot={out / f'page-{look}.png'}", one.as_uri()], timeout=90)
+        one.unlink()
 
 
 # ═══════════════════════════════════════ drawing ═══════════════════════════════════════
@@ -198,7 +219,7 @@ def svg(screen, title, rows=None, cursor=False):
 
 
 def png(text, path, zoom=2):
-    subprocess.run(["resvg", "--zoom", str(zoom), "-", str(path)], input=text.encode(), check=True)
+    subprocess.run(["resvg", "--zoom", str(zoom), "--resources-dir", str(HERE), "-", str(path)], input=text.encode(), check=True)
 
 
 def play(path):
@@ -222,7 +243,7 @@ def draw(src, out):
     from PIL import Image
     src, out = Path(src), Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("menu", "scan", "history", "check", "ports", "big"):
+    for name in ("menu", "scan", "history", "check", "online", "big"):
         if (src / f"{name}.json").exists():
             screen, _ = play(src / f"{name}.json")
             png(svg(screen, "PowerShell", used(screen)), out / f"{name}.png")

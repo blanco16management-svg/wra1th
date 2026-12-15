@@ -114,7 +114,7 @@ else:
     home = show("menu", 60, "SCAN THIS PC")
     assert "READY" in home.split("\n")[-1] and "admin" in home.split("\n")[-1], "status line"
     choose("OTHER COMPUTERS")
-    show("other computers", 5, "COMMAND PROMPT")
+    show("other computers", 5, "WINDOWS, ONLY ONCE")
     p.write("\r")
     show("copied", 6, "Copied")
     assert "github.io/wra1th | iex" in clip(), clip()
@@ -126,7 +126,7 @@ else:
         show("lock files", 8, "WHO HAS IT OPEN")
         p.write("\r")
         show("pick a file", 12, "SOMEWHERE ELSE")
-        p.write("README" if os.path.exists("README.md") else "install.sh")
+        p.write("install.sh")
         show("found it", 3, "install.sh")
         p.write("\r")
         show("password", 6, "Which password?")

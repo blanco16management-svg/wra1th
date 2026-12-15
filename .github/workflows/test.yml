@@ -131,6 +131,9 @@ jobs:
           if ($LASTEXITCODE) { throw 'pwsh' }
           wra1th ports 445
           if ($LASTEXITCODE) { throw 'pwsh command' }
+          if (-not (wra1th check "$env:SystemRoot\System32\notepad.exe" | Select-String 'Signed by +Microsoft')) { throw 'the signature check should work from PowerShell 7 too' }
+          [IO.File]::WriteAllBytes("$PWD\unsigned.exe", [IO.File]::ReadAllBytes("$env:SystemRoot\System32\where.exe")[0..20000])
+          if (wra1th check unsigned.exe | Select-String 'unchanged since') { throw 'nobody signed that file' }
       - name: Uninstall
         if: ${{ !cancelled() }}
         shell: powershell

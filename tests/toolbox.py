@@ -149,6 +149,7 @@ assert X.parse_codesign(SIGNED, True, True) == {"state": "known", "who": "Exampl
 assert X.parse_codesign("x: code object is not signed at all", False, False)["state"] == "none" and X.parse_codesign("Signature=adhoc\n", True, False)["state"] == "none"
 auth = lambda n, who="": X.parse_authenticode(json.dumps({"Status": n, "Signer": who}))
 assert auth(0, 'CN="Exempel, Bolag AB", O="Exempel, Bolag AB", L=Malmö, C=SE') == {"state": "known", "who": "Exempel, Bolag AB"} and auth(2)["state"] == "none" and auth(3, "CN=X")["state"] == "changed" and auth(4, "CN=X, C=SE") == {"state": "own", "who": "X"} and auth(1)["state"] == "unknown"
+assert auth(0)["state"] == auth(-1)["state"] == X.parse_authenticode("")["state"] == "unknown", "a check that didn't work may never say that a file is signed"
 assert X.parse_zone("[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=https://example.com/page\r\nHostUrl=https://example.com/a.exe\r\n") == [("Downloaded from", "https://example.com/a.exe"), ("Found on page", "https://example.com/page"), ("Came from", "the internet")]
 assert "would open" in X.parse_spctl("/x: accepted\nsource=Notarized Developer ID\n") and "would stop" in X.parse_spctl("/x: rejected\n")
 

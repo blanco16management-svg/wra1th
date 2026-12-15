@@ -1110,12 +1110,14 @@ def parse_authenticode(text):
     x = next(iter(json_rows(text)), {})
     m = re.search(r'(?:^|,\s*)(?:CN|O)=("(?:[^"]|"")*"|[^,]+)', x.get("Signer") or "")
     who = show(m[1].strip('"').replace('""', '"')) if m else ""
+    if x.get("Status") == 0 and not who:  # good, but from nobody: the check itself didn't work
+        return {"state": "unknown", "who": ""}
     return {"state": {0: "known", 2: "none", 3: "changed", 4: "own"}.get(x.get("Status"), "own" if who else "unknown"), "who": who}
 
 
 def signature(path):
     if WINDOWS:
-        return parse_authenticode(power("$s=Get-AuthenticodeSignature -LiteralPath $env:WRA1TH_FILE;ConvertTo-Json -Compress -InputObject ([pscustomobject]@{Status=[int]$s.Status;Signer=[string]$s.SignerCertificate.Subject})", {"WRA1TH_FILE": str(path)}, 60))
+        return parse_authenticode(power("$s=Get-AuthenticodeSignature -LiteralPath $env:WRA1TH_FILE;ConvertTo-Json -Compress -InputObject ([pscustomobject]@{Status=$(if($s){[int]$s.Status}else{-1});Signer=[string]$s.SignerCertificate.Subject})", {"WRA1TH_FILE": str(path)}, 60))
     path = str(path)
     if path.lower().endswith(".pkg"):
         code, text = call(["/usr/sbin/pkgutil", "--check-signature", path], 60)

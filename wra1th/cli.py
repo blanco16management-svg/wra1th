@@ -393,7 +393,7 @@ def summary(r, about, results, path=None):
     found = data["findings"]
     say("  " + b(accent(data["scoreWords"])) + muted("   These are hints where to look first, not proof." if found else ""))
     if found:
-        table([("", 8, lambda f: {"high": bad, "medium": lambda t: c(t, tui.T.yellow), "low": muted}[f["level"]](f["level"])), ("WHAT", 46, lambda f: X.show(f["title"])), ("WHERE", 999, lambda f: muted(X.show(", ".join(f["names"]))))], found[:MANY])
+        table([("", 8, lambda f: {"high": lambda t: b(accent(t)), "medium": lambda t: c(t, tui.T.yellow), "low": muted}[f["level"]](f["level"])), ("WHAT", 46, lambda f: X.show(f["title"])), ("WHERE", 999, lambda f: muted(X.show(", ".join(f["names"]))))], found[:MANY])
     for x in r.warnings[:8]:
         say("  " + c("! ", tui.T.yellow) + muted(X.show(x)))
     if path:
