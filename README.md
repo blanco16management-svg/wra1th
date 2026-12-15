@@ -8,7 +8,15 @@ Only scan computers that are yours, or that you have permission to look at.
 
 ## Install
 
-**Windows**: open `cmd`, paste this line and press Enter. No administrator rights needed.
+**Windows**: no administrator rights needed. Paste the line for the window you have open and press Enter.
+
+PowerShell (the line starts with `PS`):
+
+```powershell
+curl.exe -fsSL https://raw.githubusercontent.com/blanco16management-svg/forensic/main/install.cmd -o "$env:TEMP\f.cmd"; & "$env:TEMP\f.cmd"
+```
+
+cmd:
 
 ```bat
 curl -fsSL https://raw.githubusercontent.com/blanco16management-svg/forensic/main/install.cmd -o "%TEMP%\f.cmd" && "%TEMP%\f.cmd"

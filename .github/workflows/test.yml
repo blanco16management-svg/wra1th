@@ -39,3 +39,10 @@ jobs:
       - name: Update
         shell: cmd
         run: call "%LOCALAPPDATA%\Microsoft\WindowsApps\forensic.cmd" update
+      - name: PowerShell line, in a folder with spaces
+        shell: powershell
+        run: |
+          $env:LOCALAPPDATA = "$env:RUNNER_TEMP\Some i Name\Local"; $env:TEMP = "$env:RUNNER_TEMP\Some i Name\Temp"
+          mkdir $env:LOCALAPPDATA, $env:TEMP | Out-Null
+          'curl.exe -fsSL https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/install.cmd -o "$env:TEMP\f.cmd"; & "$env:TEMP\f.cmd"' | Set-Content line.ps1
+          python -X utf8 tests\windows_menu.py powershell -NoProfile -ExecutionPolicy Bypass -File line.ps1

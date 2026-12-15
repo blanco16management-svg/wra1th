@@ -34,7 +34,8 @@ def show(title, wait, until=""):
 
 
 show.busy, show.got = False, []
-home = show("menu", 8)
+show("starting", 120, "READY TO SCAN")
+home = show("menu", 4)
 p.write("\x1b[B")
 down = show("arrow down", 2)
 p.write("\x1b[A\r")
