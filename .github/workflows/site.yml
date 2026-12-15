@@ -1,0 +1,26 @@
+name: site
+# The short line: https://blanco16management-svg.github.io/wra1th serves install.ps1, and /mac serves install.sh
+on:
+  push:
+    branches: [main]
+    paths: [install.ps1, install.sh, .github/site.py, .github/workflows/site.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: site
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.go.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/site.py site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: go
+        uses: actions/deploy-pages@v4

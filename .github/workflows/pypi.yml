@@ -1,0 +1,15 @@
+name: pypi
+# Puts a new version on PyPI. PyPI trusts this file by name (no password or key is kept anywhere), see "Trusted publishing" on pypi.org.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run build
+      - uses: pypa/gh-action-pypi-publish@release/v1

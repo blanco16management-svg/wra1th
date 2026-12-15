@@ -1,6 +1,7 @@
 """Plays WRA1TH in a real Windows console (needs pywinpty and pyte).
-windows_menu.py menu COMMAND...   the installed menu: move, copy, scan this PC, copy for an AI, quit
-windows_menu.py once COMMAND...   the one line from the README: pick RUN ONCE, look at the numbers, quit, and check that it's gone"""
+windows_menu.py menu COMMAND...   the big menu with arrows: move, copy, scan this PC, copy for an AI, quit
+windows_menu.py easy COMMAND...   the menu with numbers: ports, a typed command, quit
+windows_menu.py once COMMAND...   the short line with WRA1TH_MODE=once: the menu comes by itself, quit, and check that it's gone"""
 import glob
 import os
 import queue
@@ -70,22 +71,44 @@ def quits():
     assert not p.isalive(), "q should quit"
 
 
+def answer(words, until, wait=60):
+    """Type something and press enter, like in the menu with numbers. The screen is emptied first, so old text doesn't count."""
+    screen.reset()
+    p.write(words + "\r")
+    return show(words or "enter", wait, until)
+
+
 if how == "once":
-    show("the first menu", 90, "RUN ONCE")
-    time.sleep(1)
-    p.write("\r")
-    home = show("after the download", 240, "SCAN THIS PC")
-    assert "MB/s" in home and "files" in home, "no download numbers"
+    show("after the download", 240, "What do you want to do?")
     folder = glob.glob(os.path.join(os.environ["TEMP"], "wra1th-*", "app"))
     assert len(folder) == 1, folder
-    assert "removes itself" in home
-    quits()
+    p.write("0\r")
+    end = time.time() + 15
+    while p.isalive() and time.time() < end:
+        time.sleep(0.2)
+    assert not p.isalive(), "0 should quit"
     end = time.time() + 40
     while os.path.exists(os.path.dirname(folder[0])) and time.time() < end:
         time.sleep(1)
     assert not os.path.exists(os.path.dirname(folder[0])), "it should have removed itself"
     assert not os.path.exists(os.path.expanduser(r"~\.config\wra1th")) or os.environ.get("HAD_WRA1TH"), "it left its settings behind"
     print("runs once and removes itself")
+elif how == "easy":
+    show("the first menu", 60, "What do you want to do?")
+    answer("2", "What fills the disk?")
+    answer("5", "Which port")
+    answer("445", "Press enter to go on")
+    assert "file sharing" in text(), "port 445 should be there"
+    answer("", "What fills the disk?")
+    answer("0", "What do you want to do?")
+    answer("w1 running", "PROGRAM")
+    show("back at the menu", 20, "What do you want to do?")
+    answer("1", "Websites")
+    answer("1", "Press enter for this PC")
+    answer("", "to", 240)
+    answer("0", "What do you want to do?") if "What do you want" not in text() else None
+    print("the menu with numbers works")
+    p.terminate(force=True)
 else:
     home = show("menu", 60, "SCAN THIS PC")
     assert "READY" in home.split("\n")[-1] and "admin" in home.split("\n")[-1], "status line"
@@ -93,9 +116,9 @@ else:
     show("other computers", 5, "COMMAND PROMPT")
     p.write("\r")
     show("copied", 6, "Copied")
-    assert "install.ps1 | iex" in clip(), clip()
+    assert "github.io/wra1th | iex" in clip(), clip()
     p.write("\x1b[D")
-    if os.path.exists("toolbox.py"):
+    if os.path.exists("wra1th/toolbox.py"):
         choose("TOOLBOX")
         show("toolbox", 8, "PORTS")
         choose("LOCK FILES")

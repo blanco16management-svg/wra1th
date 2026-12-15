@@ -881,7 +881,7 @@ EVERY = [  # (group, name, what comes after it, what it does, function, other na
     ("SEE WHAT HAPPENED", "scan", "[FOLDER]", "everything on one timeline, saved as one file", scan, ("full", "fullscan")),
     ("SEE WHAT HAPPENED", "open", "[FILE]", "read a saved scan, or see what a file is good for", open_one, ("scans",)),
     ("SEE WHAT HAPPENED", "ai", "[FILE] [QUESTION]", "copy a scan for ChatGPT or Claude", ai, ("copy",)),
-    ("SEE WHAT HAPPENED", "tools", "", "18 more, like usb, programs, logins and recycle", tools, ("list",)),
+    ("SEE WHAT HAPPENED", "tools", "", "the other tools, like usb, programs, logins and recycle", tools, ("list",)),
     ("THIS COMPUTER", "ports", "[PORT]", "which program uses a port", ports, ("port",)),
     ("THIS COMPUTER", "running", "[NAME]", "what runs, and what slows things down", running, ("processes", "tasks", "ps", "top")),
     ("THIS COMPUTER", "stop", "PORT or NAME", "stop a program, or free a port", stop, ("kill",)),
