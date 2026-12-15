@@ -20,6 +20,12 @@ irm https://blanco16management-svg.github.io/wra1th | iex
 
 That's all. It asks nothing, needs no administrator rights, and opens the menu. After that, just type `wra1th`, or `w1` for short.
 
+Do you have Python already? Then this works too:
+
+```powershell
+pip install wra1th-pc
+```
+
 <details>
 <summary><b>Run it once without installing, or use a Mac</b></summary>
 
