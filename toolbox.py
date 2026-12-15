@@ -1498,11 +1498,17 @@ class Servers(ListScreen):
 
 # ═══════════════════════════════════════ the menu ═══════════════════════════════════════
 
+def locker(app):
+    from vault import LockScreen
+    return LockScreen(app)
+
+
 class ToolboxScreen(MenuScreen):
     """The front door to the everyday tools."""
 
     def __init__(self, app):
-        rows = [("ports", "PORTS", "which program uses a port, and stop it", lambda: app.push(Ports(app))),
+        rows = [("lock", "LOCK FILES", "with a password, or find out who has one open", lambda: app.push(locker(app))),
+                ("ports", "PORTS", "which program uses a port, and stop it", lambda: app.push(Ports(app))),
                 ("programs", "RUNNING PROGRAMS", "what makes the computer slow", lambda: app.push(Programs(app))),
                 ("disk", "WHAT FILLS THE DISK", "the biggest folders and files", lambda: app.push(Disk(app))),
                 ("network", "NETWORK", "your addresses, what's broken, and how fast it is", lambda: app.push(Network(app))),

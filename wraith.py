@@ -31,7 +31,7 @@ from ask_ai import Prompts
 from tui import (Action, App, Body, Col, DashScreen, ListScreen, Menu, Screen, Terminal, accent, ago_long, b, bad, confirm, chrome, fit, footer,
                  human_size, item, move_to_trash, muted, ok, open_path, plural, rule, short)
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 REPO = "blanco16management-svg/wraith"
 OLD_HOME = Path.home() / ".config" / "forensic"  # where this program kept its things under its old name
 USAGE = """
@@ -42,7 +42,9 @@ USAGE = """
   wraith run NAME             run one of your saved commands here
   wraith commands             your saved commands
   wraith docker               manage Docker
-  wraith toolbox              ports, programs, disk space, network, files, servers
+  wraith toolbox              lock files, ports, programs, disk, network, servers
+  wraith lock FILE            lock a file or folder with a password
+  wraith unlock FILE          open a locked file (.wlock)
 
   wraith scan FOLDER          scan a drive, folder or copied file
   wraith TOOL FILE            run one tool, like: wraith history ~/Downloads/History
@@ -65,7 +67,7 @@ class Home(Screen):
         rows = ([("scan", "SCAN THIS PC", "everything, one file", lambda: start_scan(app)), ("quick", "QUICK SCAN", "the last 7 days", lambda: start_scan(app, 7))] if system.WINDOWS else
                 [("scan", "SCAN", "a drive, folder or file from a PC", lambda: start_scan(app))])
         rows += [("open", "OPEN A SCAN", "from this or another computer", lambda: app.push(OpenList(app))),
-                 ("toolbox", "TOOLBOX", "ports, programs, disk space, network, files, servers", lambda: app.push(toolbox(app))),
+                 ("toolbox", "TOOLBOX", "lock files, ports, programs, disk, network, servers", lambda: app.push(toolbox(app))),
                  ("commands", "COMMANDS", "your own, one click runs them in a fresh window", lambda: app.push(CommandsScreen(app))),
                  ("docker", "DOCKER", "start, stop, logs and cleaning up", lambda: app.push(DockerScreen(app))),
                  ("prompts", "AI PROMPTS", "questions to ask about a scan", lambda: app.push(Prompts(app))),
@@ -109,7 +111,11 @@ class Home(Screen):
             self.menu.key(k)
 
     def dropped(self, text):
-        drop_in(self.app, text)
+        if text.strip("'\" ").lower().endswith(".wlock"):
+            import vault
+            vault.drop(self.app, text)
+        else:
+            drop_in(self.app, text)
 
 
 def toolbox(app):
@@ -416,7 +422,15 @@ def main(argv):
     words = [a for a in argv if a != "--quick"]
     if first == "open":
         words = words[1:]
-    screens = {"commands": CommandsScreen, "docker": DockerScreen, "prompts": Prompts, "toolbox": toolbox}
+    locking = words[0] if words and words[0] in ("lock", "unlock") else "unlock" if len(words) == 1 and words[0].lower().endswith(".wlock") else ""
+    if locking:
+        rest = [a for a in words if a != locking]
+        if len(rest) > 1 or rest and not os.path.exists(os.path.expanduser(rest[0])):
+            print("  Give one file or folder that's there." if len(rest) > 1 else f"  “{rest[0]}” isn't there.")
+            return 1
+        import vault
+        start, words = os.path.abspath(os.path.expanduser(rest[0])) if rest else "", [locking]
+    screens = {"lock": lambda app: vault.start_lock(app, start), "unlock": lambda app: vault.start_unlock(app, start), "commands": CommandsScreen, "docker": DockerScreen, "prompts": Prompts, "toolbox": toolbox}
     paths = [os.path.expanduser(a) for a in words if os.path.exists(os.path.expanduser(a))]
     words = [a for a in words if not os.path.exists(os.path.expanduser(a))]
     show = screens.get(words[0]) if len(words) == 1 and not paths else None
@@ -435,7 +449,9 @@ def main(argv):
     if system.WINDOWS and not here and not app.state.get("same_window") and not os.environ.get("WRAITH_QUIET") and system.own_window(argv + ([f"--stats={stats}"] if stats else [])):
         return 0
     app.status_bar = StatusBar(app)
-    if show:
+    if locking:
+        app.later.append(lambda: show(app))
+    elif show:
         app.later.append(lambda: app.push(show(app)))
     elif live:
         app.later.append(lambda: start_scan(app, days) if not system.is_admin() else app.push(LiveScan(app, [system.this_pc()], days)))

@@ -1596,11 +1596,11 @@ class RunScreen(Screen):
 
 class Step:
     def __init__(self, kind, key, prompt, options=None, default=None, placeholder="", validate=None, when=None,
-                 show=None, run=None, note=None, done_prompt=None, final=False):
+                 show=None, run=None, note=None, done_prompt=None, final=False, secret=False):
         self.kind, self.key, self.prompt = kind, key, prompt
         self.options, self.default, self.placeholder = options, default, placeholder
         self.validate, self.when, self.show, self.run = validate, when, show, run
-        self.note, self.done_prompt, self.final = note, done_prompt, final
+        self.note, self.done_prompt, self.final, self.secret = note, done_prompt, final, secret  # secret: only dots on the screen
 
 
 def yesno(v):
@@ -1665,7 +1665,7 @@ class Flow(Screen):
                 self.err = err
                 return
         self.answers[s.key] = value
-        self.shown[self.i] = shown if shown is not None else (s.show(value) if s.show else str(value))
+        self.shown[self.i] = shown if shown is not None else "••••••••" if s.secret else (s.show(value) if s.show else str(value))
         self.history.append(self.i)
         self.go(self.i + 1)
 
@@ -1744,8 +1744,9 @@ class Flow(Screen):
             if not self.buf:
                 ph = s.placeholder or " "
                 return [(INV + ph[0] + INV_OFF + muted(ph[1:]), None)]
-            at = self.buf[self.cur] if self.cur < len(self.buf) else " "
-            return [(self.buf[:self.cur] + INV + at + INV_OFF + self.buf[self.cur + 1:], None)]
+            buf = "•" * len(self.buf) if s.secret else self.buf
+            at = buf[self.cur] if self.cur < len(buf) else " "
+            return [(buf[:self.cur] + INV + at + INV_OFF + buf[self.cur + 1:], None)]
         if s.kind == "select":
             out = []
             start = max(0, min(self.osel - room // 2, len(self.opts) - room))

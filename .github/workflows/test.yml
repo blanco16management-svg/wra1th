@@ -10,6 +10,7 @@ jobs:
       - run: /usr/bin/python3 tests/check.py
       - run: /usr/bin/python3 tests/pack.py
       - run: /usr/bin/python3 tests/toolbox.py
+      - run: /usr/bin/python3 tests/vault.py
       - name: Install with the one line
         run: |
           mkdir -p ~/.local/bin ~/.local/share/forensic
@@ -49,7 +50,7 @@ jobs:
         shell: powershell
         run: |
           $py = "$env:LOCALAPPDATA\wraith\python\tools\python.exe"
-          foreach ($t in 'check', 'toolbox', 'pack', 'windows') { & $py -X utf8 "tests\$t.py"; if ($LASTEXITCODE) { throw "tests\$t.py" } }
+          foreach ($t in 'check', 'toolbox', 'vault', 'pack', 'windows') { & $py -X utf8 "tests\$t.py"; if ($LASTEXITCODE) { throw "tests\$t.py" } }
       - name: Scan this PC
         shell: cmd
         run: |

@@ -28,6 +28,7 @@ After that, type `wraith`.
 | **Findings** | 42 rules point out what deserves a look first, why it matters, and how it can be harmless. They are hints, not proof. |
 | **Web page** | Opens offline in your browser, with the findings first. Search with ⌘K or Ctrl K. |
 | **Copy for AI** | Picks what matters, sized for ChatGPT or Claude, and says what it left out. Use it with a ready question or one of your own. |
+| **Lock files** | Seals a file or folder with a password (AES-256). It opens the result again and compares every file before it touches the original. Also shows which program has a file open. |
 | **Toolbox** | What uses a port, what slows the computer down, what fills the disk, where the connection breaks, whether a file is what it says, and your SSH servers. |
 | **Commands** | Save a command once, then click it to run it in a fresh window. `{{something}}` asks for a value each time. |
 | **Docker** | Containers, images, volumes, logs and cleaning up. |
