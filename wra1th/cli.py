@@ -125,7 +125,9 @@ def options(argv):
                 raise Problem(f"{a} needs something after it.")
         else:
             raise Problem(f"I don't know {a}." + maybe(name, SWITCHES | set(TAKES), "--") + " Type  wra1th help  to see what there is.")
-    if o.out and not (o.json or o.csv):
+    if o.out and not (o.json or o.csv or o.out.lower().endswith(".wra1th")):
+        if re.search(r"\.(csv|xlsx?)$", o.out, re.I):
+            raise Problem("For spreadsheets, type --csv instead of --out.")
         o.json = True
     if o.quick:
         o.days = o.days or 7
@@ -402,12 +404,13 @@ def scan(words, o):
     paths, find = split(words)
     if find:
         raise Problem(f"“{find}” isn't a file or folder. To search, scan first and then type:  wra1th history {find}")
+    from readers import scanfile
+    to = target(o, "") if o.out else None  # a name that's taken is said now, not after the whole scan
     r, about, results = evidence(paths, None, o)
     path = None
-    if getattr(r, "parts", None):  # a new scan, not a saved one that was opened again
-        path = scanning.keep(SimpleNamespace(), r, about)
+    if (to or getattr(r, "parts", None)) and not o.json:  # a new scan, not a saved one that was opened again
+        path = scanfile.save(to, results, about) if to else scanning.keep(SimpleNamespace(), r, about)
     if o.json:
-        from readers import scanfile
         return json_out(scanfile.to_json(results, about), o, "scan")
     summary(r, about, results, path or (paths[0] if paths else None))
     if path:
@@ -989,6 +992,8 @@ def main(argv):
             rest = [a for a in argv[1:] if a not in ("--yes", "--json")]
             return DO[first](rest, SimpleNamespace(**{k: None for k in TAKES}, **{k: f"--{k}" in argv for k in SWITCHES}))
         words, o = options(argv[1:])
+        if o.out and o.out.lower().endswith(".wra1th") and first != "scan":
+            raise Problem("Only a scan can be a .wra1th file. Choose a name that ends with .json.")
         if first == "network" and words and split(words)[0]:  # a recording of network traffic, not this computer's network
             return look("network", words, o)
         if first in DO:

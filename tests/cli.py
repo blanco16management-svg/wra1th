@@ -102,6 +102,13 @@ assert json.loads(run("tools", "--json", screen=False)[1])[0]["word"] == "histor
 assert run("tools", "--json")[0] == 0 and len(list(box.glob("WRA1TH tools *.json"))) == 1
 assert run("tools", "--out", "mine.json")[0] == 0 and json.loads((box / "mine.json").read_text(encoding="utf-8"))
 assert run("tools", "--out", "mine.json")[0] == 1, "nothing may be overwritten"
+assert run("tools", "--out", "x.csv")[0] == 1 and run("tools", "--out", "x.wra1th")[0] == 1
+
+# ── a scan, saved where you say ──
+code, text = run("scan", "History", "--out", "my scan.wra1th")
+assert code == 0 and (box / "my scan.wra1th").exists() and 'wra1th open "my scan.wra1th"' in text, text
+assert run("scan", "History", "--out", "my scan.wra1th")[0] == 1, "nothing may be overwritten"
+assert "20 of 60" in run("history", "my scan.wra1th", "youtube")[1] and run("open", "my scan.wra1th")[0] == 0
 
 
 # ── the menu with numbers ──
