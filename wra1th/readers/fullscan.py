@@ -6,6 +6,7 @@ import time
 from collections import defaultdict
 
 from .common import Problem, Result, count, win_name
+from .gather import one_look
 
 EXPLAIN = {
     "what": "Everything the tools found, on one timeline: web, programs, files, USB, logins, deletions, network and more.",
@@ -39,6 +40,11 @@ NOW = {"startup", "antivirus", "typed", "connections"}  # these say how things a
 
 
 def run(case, progress=None, days=None, watch=None, **more):
+    with one_look():
+        return look(case, progress, days, watch, more)
+
+
+def look(case, progress, days, watch, more):
     from .case import TOOLS
     todo = [t for t in TOOLS if t.scan and t.id in case.found and not (days and t.id in SLOW)]
     since = (time.time() - days * 86400) * 10 ** 6 if days else None
@@ -59,7 +65,7 @@ def run(case, progress=None, days=None, watch=None, **more):
         step(0)
         watch(t, "working", None)
         try:
-            r = case.run(t.id, step, **(more.get(t.id) or {}))
+            r = case.run(t.id, step, **(more.get(t.id) or {}), **({"since": since} if since and t.id == "logins" else {}))
             if since:
                 recent(r, since, t.id)
             got.append((t, r))

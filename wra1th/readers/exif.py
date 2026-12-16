@@ -1,6 +1,7 @@
 """Reads the details cameras hide in photos: date, camera, settings, place and a small preview."""
 from __future__ import annotations
 
+import mmap
 import struct
 
 IFD0 = {0x010E: "Description", 0x010F: "Maker", 0x0110: "Model", 0x0112: "Orientation", 0x0131: "Software", 0x0132: "Changed", 0x013B: "Artist", 0x8298: "Copyright"}
@@ -94,6 +95,50 @@ def find(d):
         if d[at + 6:at + 8] in (b"II", b"MM"):
             return d[at + 6:at + 6 + (1 << 20)]
         at += 6
+
+
+def read(f, size):
+    """(what tiff() finds, what png_text() finds) for an open picture. Photos are many megabytes and the details sit in the first few kilobytes, so only those are read when that's enough."""
+    d = f.read(1 << 18)
+    if size > len(d):
+        if d[:2] in (b"II", b"MM"):  # a raw photo: its details can be anywhere, but they say where
+            with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as whole:
+                return tiff(whole), []
+        if d[:2] == b"\xff\xd8":
+            if not enough(d):
+                d += f.read()
+        elif d[:8] == b"\x89PNG\r\n\x1a\n":
+            d = png_parts(f, size)
+        else:
+            at = d.find(b"Exif\0\0")
+            while at >= 0 and d[at + 6:at + 8] not in (b"II", b"MM"):
+                at = d.find(b"Exif\0\0", at + 6)
+            d += f.read(at + 6 + (1 << 20)) if at >= 0 else f.read()
+    return tiff(find(d)), png_text(d)
+
+
+def enough(d):
+    """Would find() give the same answer for the whole JPEG as for this beginning of it?"""
+    p = 2
+    while p + 4 <= len(d) and d[p] == 0xFF and d[p + 1] != 0xDA:
+        n = struct.unpack_from(">H", d, p + 2)[0]
+        if d[p + 1] == 0xE1 and d[p + 4:p + 10] == b"Exif\0\0":
+            return p + 2 + n <= len(d)
+        p += 2 + n
+    return p + 4 <= len(d)
+
+
+def png_parts(f, size):
+    """A PNG without the picture itself."""
+    out, p = bytearray(b"\x89PNG\r\n\x1a\n"), 8
+    while p + 8 <= size:
+        f.seek(p)
+        top = f.read(8)
+        n = struct.unpack_from(">I", top)[0]
+        if top[4:] in (b"eXIf", b"tEXt", b"iTXt"):
+            out += top + f.read(n + 4)
+        p += 12 + n
+    return bytes(out)
 
 
 def png_text(d):

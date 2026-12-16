@@ -4,3 +4,6 @@
 # not in the download the installers fetch
 /.github export-ignore
 /tests export-ignore
+/rust export-ignore
+*.dll binary
+*.dylib binary

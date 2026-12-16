@@ -7,7 +7,7 @@ import re
 import struct
 
 from . import prefetch
-from .common import Problem, Result, count, filetime, size, span, sqlite_copy, rows, unix, win_name
+from .common import Problem, Result, ahead, count, filetime, size, span, sqlite_copy, rows, unix, win_name
 from .gather import accounts, gather
 
 EXPLAIN = {
@@ -52,13 +52,11 @@ def run(paths, progress=None):
     res.kind("counted", "Opened by a person", "user", "b")
     res.kind("seen", "Noted by Windows", "file", dim=True)
     names, programs = accounts(ev), []
-    for i, f in enumerate(ev["prefetch"]):
+    for i, (f, p) in enumerate(ahead(unpacked, ev["prefetch"])):
         if progress and i % 10 == 0:
             progress(i / max(1, len(ev["prefetch"])), "Reading Prefetch…")
-        try:
-            p = prefetch.parse(f)
-        except (Problem, struct.error) as e:
-            res.warn(str(e) if isinstance(e, Problem) else f"{f.name} is damaged.")
+        if isinstance(p, str):
+            res.warn(p)
             continue
         full = drop_volume(p["full"])
         loaded = [drop_volume(x) for x in p["files"]]
@@ -95,6 +93,14 @@ def run(paths, progress=None):
     if temp:
         res.note("Started from a temporary or download folder", "Normal for installers. Worth a look for anything else.", temp)
     return res
+
+
+def unpacked(f):
+    """(file, what it says), or words for what's wrong with it."""
+    try:
+        return f, prefetch.parse(f)
+    except (Problem, struct.error) as e:
+        return f, str(e) if isinstance(e, Problem) else f"{f.name} is damaged."
 
 
 def log_evidence(res, ev, lists, hives):

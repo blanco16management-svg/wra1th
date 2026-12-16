@@ -11,7 +11,7 @@ from pathlib import Path
 from system import WINDOWS, is_admin, is_device, is_live, volume
 from .common import Problem, SQLITE_MAGIC, child, count, head, size, user_folders, walk, windows_root
 from .disk import device_of, is_image
-from .filetypes import identify
+from .filetypes import identify, pictures
 from .gather import accounts, gather
 from .memory import is_memory
 from .network import is_capture
@@ -50,12 +50,13 @@ def load(tool):
 class Case:
     """The evidence somebody loaded. `found` says per tool what there is; `inputs` which paths it gets."""
 
-    def __init__(self, paths, progress=None):
+    def __init__(self, paths, progress=None, want=None):
+        """want: the tools it's for, when that's known. Then nothing is counted for the others."""
         self.paths = [p if is_device(p) else Path(p).expanduser().resolve() for p in paths]
         for p in self.paths:
             if not os.path.exists(p):
                 raise Problem(f"{p} isn't there.")
-        self.found, self.inputs, self.sudo = {}, {}, False
+        self.found, self.inputs, self.sudo, self.want = {}, {}, False, want
         first = self.paths[0]
         self.name = Path(first).name or str(first)
         self.kind, self.note = "", ""
@@ -89,8 +90,9 @@ class Case:
         people = accounts(ev)
         self.note = ", ".join(sorted({v for k, v in people.items() if k.startswith("S-1-5-21")} or {u.name for u in user_folders(root)})[:5])
         mine = [x for u in user_folders(root) for n in PERSONAL for x in [child(u, n)] if x and x.is_dir()]
-        step(0.7, "Looking through personal folders…")
-        self.files(mine, progress)
+        if self.want is None or self.want & {"photos", "files", "hidden", "text"}:
+            step(0.7, "Looking through personal folders…")
+            self.files(mine, True)
         dbs = [f for k, f, _ in web if k != "json"] + ev["activities"]
         if dbs:
             self.put("records", count(len(dbs), "database"), dbs)
@@ -136,13 +138,10 @@ class Case:
         if n.get("recycle"):
             self.put("recycle", count(n["recycle"], "deleted item"), paths)
 
-    def files(self, folders, progress):
-        """Pictures and other files for the tools that take anything."""
-        n = pics = 0
-        for p in folders:
-            for f in [p] if p.is_file() else walk(p, limit=20000, depth=12):
-                n += 1
-                pics += f.suffix.lower() in (".jpg", ".jpeg", ".heic", ".png", ".tif", ".tiff", ".webp", ".gif", ".dng", ".nef", ".cr2", ".arw") or identify(head(f, 64))[1] == "image"
+    def files(self, folders, trust=False):
+        """Pictures and other files for the tools that take anything. trust: go by their endings, for a whole PC."""
+        found = [f for p in folders for f in ([p] if p.is_file() else walk(p, limit=20000, depth=12))]
+        n, pics = len(found), sum(1 for _ in pictures(found, trust, True))
         if pics:
             self.put("photos", count(pics, "picture"), folders)
         if n:
@@ -191,7 +190,7 @@ class Case:
         if caps:
             self.put("network", count(len(caps), "recording"), caps)
         if everything:
-            self.files([p for p in self.paths if not is_device(p)], progress)
+            self.files([p for p in self.paths if not is_device(p)])
         if len(self.paths) == 1 and not is_device(self.paths[0]):
             self.mounted(self.paths[0])
         if not self.kind:
@@ -209,6 +208,8 @@ class Case:
             raise Problem(f"There's nothing for {BY_ID[tool].name} in this evidence.")
         if tool == "deleted" and self.sudo:
             more["sudo"] = True
+        if tool == "photos" and self.kind == "Windows drive":
+            more["trust"] = True
         return load(tool).run(self.inputs[tool], progress, **more)
 
     def scan(self, progress=None, days=None, watch=None, **more):

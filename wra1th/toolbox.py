@@ -22,6 +22,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+import fast
 import system
 import terminals
 import tui
@@ -460,18 +461,68 @@ def space(st):
     return st.st_blocks * 512 if hasattr(st, "st_blocks") else st.st_size
 
 
+class Totals:
+    """What the Rust part counted, used like {folder: [size, files]}."""
+
+    def __init__(self, count):
+        self.of, self.less = count, {}
+
+    def get(self, folder, other=None):
+        got = None if self.less.get(folder) == "gone" else self.of.get(folder)[0]
+        return other if got is None else [x - y for x, y in zip(got, self.less.get(folder, (0, 0)))]
+
+    def __getitem__(self, folder):
+        return self.get(folder, [0, 0])
+
+    def add(self, folder, size, n):
+        was = self.less.get(folder, (0, 0))
+        if was != "gone":
+            self.less[folder] = (was[0] - size, was[1] - n)
+
+    def pop(self, folder, _=None):
+        self.less[folder] = "gone"
+
+
+class Sums(dict):
+    """The same for a count in Python."""
+
+    def add(self, folder, size, n):
+        if folder in self:
+            self[folder][0] += size
+            self[folder][1] += n
+
+
 class Scan:
     """Walks a folder once in the background. Every folder's total is kept, so going deeper is instant."""
 
     def __init__(self, root):
         self.root = os.path.abspath(str(root))
-        self.sizes, self.top, self.seen, self.twins = {self.root: [0, 0]}, [], set(), set()
-        self.denied, self.done, self.halt, self.began, self.lock = 0, False, False, time.time(), threading.Lock()
+        self.shared = os.environ.get("SystemRoot", "C:\\Windows").lower()
+        self.quick = fast.Disk(self.root, self.shared) if fast.lib() else None
+        self.sizes, self.top, self.seen, self.twins = Totals(self.quick) if self.quick else Sums({self.root: [0, 0]}), [], set(), set()
+        self.missed, self.done, self.halt, self.began, self.lock, self.gone = 0, False, False, time.time(), threading.Lock(), []
         self.dev = os.lstat(self.root).st_dev if not os.path.islink(self.root) else os.stat(self.root).st_dev
 
     def start(self):
         threading.Thread(target=self.walk, daemon=True).start()
         return self
+
+    def stop(self):
+        self.halt = True
+        if self.quick:
+            self.quick.stop()
+
+    @property
+    def denied(self):
+        return self.quick.get(self.root)[1] if self.quick else self.missed
+
+    def walk(self):
+        if self.quick and self.quick.run():
+            self.twins = set(self.quick.list(True)["twins"])
+        else:
+            self.quick, self.sizes = None, Sums({self.root: [0, 0]})
+            self.slow()
+        self.done = True
 
     def enter(self, path, st):
         """Whether a folder belongs to this walk: not on another drive, not a link in disguise, not only in the cloud."""
@@ -481,11 +532,12 @@ class Scan:
             return getattr(st, "st_reparse_tag", 0) not in (0xA0000003, 0xA000000C) and not st.st_file_attributes & 0x40000
         return st.st_dev == self.dev and not getattr(st, "st_flags", 0) & 0x40000000
 
-    def walk(self):
-        stack, system_root = [self.root], os.environ.get("SystemRoot", "C:\\Windows").lower()
+    def slow(self):
+        """The same count in Python."""
+        stack = [self.root]
         while stack and not self.halt:
             folder, size, n = stack.pop(), 0, 0
-            shared = WINDOWS and folder.lower().startswith(system_root)  # Windows gives its own files several names, other folders hardly ever
+            shared = WINDOWS and folder.lower().startswith(self.shared)  # Windows gives its own files several names, other folders hardly ever
             try:
                 with os.scandir(folder) as entries:
                     for e in entries:
@@ -503,7 +555,7 @@ class Scan:
                             if shared and st.st_size > 65536:  # only a much slower question tells how many names a file has
                                 st = os.lstat(e.path)
                         except OSError:
-                            self.denied += 1
+                            self.missed += 1
                             continue
                         n += 1
                         if st.st_nlink > 1:
@@ -517,24 +569,24 @@ class Scan:
                             with self.lock:
                                 (heapq.heappush if len(self.top) < 100 else heapq.heapreplace)(self.top, (took, e.path))
             except OSError:
-                self.denied += 1
+                self.missed += 1
             self.count(folder, size, n)
-        self.done = True
 
     def count(self, folder, size, n):
         """Add to a folder and everything above it."""
         while True:
-            if folder in self.sizes:
-                self.sizes[folder][0] += size
-                self.sizes[folder][1] += n
+            self.sizes.add(folder, size, n)
             up = os.path.dirname(folder)
             if folder == self.root or up == folder:
                 return
             folder = up
 
     def biggest(self):
+        if self.quick:
+            self.top = [tuple(x) for x in self.quick.list()["top"]]
         with self.lock:
-            return [{"path": p, "name": os.path.basename(p), "dir": False, "size": s, "n": 1} for s, p in sorted(self.top, reverse=True)]
+            top = sorted(self.top, reverse=True)
+        return [{"path": p, "name": os.path.basename(p), "dir": False, "size": s, "n": 1} for s, p in top if not any(p == x or p.startswith(x + os.sep) for x in self.gone)]
 
     def listing(self, folder):
         """What's directly inside, biggest first."""
@@ -561,9 +613,7 @@ class Scan:
         size, n = self.sizes.get(path, [0, 0]) if r["dir"] else (r["size"], 1)
         self.count(os.path.dirname(path), -size, -n)
         self.sizes.pop(path, None)
-        with self.lock:
-            self.top = [x for x in self.top if x[1] != path and not x[1].startswith(path.rstrip(os.sep) + os.sep)]
-            heapq.heapify(self.top)
+        self.gone.append(path.rstrip(os.sep))
 
 
 def off_limits(path, home=None, windows=WINDOWS):
@@ -705,7 +755,7 @@ class Folder(ListScreen):
 
     def on_leave(self):
         if self.owner:
-            self.scan.halt = True
+            self.scan.stop()
 
 
 class Biggest(ListScreen):

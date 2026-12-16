@@ -3,7 +3,12 @@ from __future__ import annotations
 
 import struct
 
+import fast
 from .common import Problem, filetime, read_all
+
+
+def unpack(data, size):
+    return fast.unpack(data, size) or xpress_huffman(data, size)
 
 
 def xpress_huffman(data, size):
@@ -19,10 +24,8 @@ def xpress_huffman(data, size):
         lens = [x for byte in data[pos:pos + 256] for x in (byte & 15, byte >> 4)]
         pos += 256
         table = []
-        for bits in range(1, 16):
-            for sym in range(512):
-                if lens[sym] == bits:
-                    table += [(sym, bits)] * (1 << (15 - bits))
+        for bits, sym in sorted((bits, sym) for sym, bits in enumerate(lens) if bits):
+            table += [(sym, bits)] * (1 << (15 - bits))
         if len(table) < 32768:
             table += [(0, 15)] * (32768 - len(table))
         window = u16(pos) << 16 | u16(pos + 2)
@@ -60,8 +63,10 @@ def xpress_huffman(data, size):
             start = len(out) - dist
             if start < 0:
                 raise ValueError("bad back-reference")
-            for i in range(length):
-                out.append(out[start + i])
+            if dist >= length:
+                out += out[start:start + length]
+            else:  # it repeats what it's just writing
+                out += (out[start:] * (length // dist + 1))[:length]
     return bytes(out[:size])
 
 
@@ -74,7 +79,7 @@ def parse(path):
             raise Problem(f"{path.name}: unreasonable size, probably damaged.")
         body = d[12:] if d[3] & 0x80 else d[8:]
         try:
-            d = xpress_huffman(body, n)
+            d = unpack(body, n)
         except (ValueError, IndexError) as e:
             raise Problem(f"{path.name} couldn't be unpacked ({e}).")
     if d[4:8] != b"SCCA" or len(d) < 224:

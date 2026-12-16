@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 import math
+import os
 from collections import Counter
+from itertools import islice
+
+import fast
 
 # (offset, bytes, type, group, usual extensions)
 MAGIC = [
@@ -28,6 +32,38 @@ MAGIC = [
 ISO = {"heic": ("HEIC photo", "image", "heic heif"), "heix": ("HEIC photo", "image", "heic heif"), "mif1": ("HEIF photo", "image", "heic heif avif"), "avif": ("AVIF picture", "image", "avif"),
        "qt  ": ("QuickTime video", "media", "mov qt"), "M4A ": ("AAC audio", "media", "m4a")}
 OFFICE = {"word/": ("Word document", "docx docm dotx dotm"), "xl/": ("Excel workbook", "xlsx xlsm xltx xltm xlsb"), "ppt/": ("PowerPoint presentation", "pptx pptm ppsx potx")}
+
+
+PICTURES = {f".{e}" for *_, group, exts in [*MAGIC, *ISO.values()] if group == "image" for e in exts.split()} | {".webp"}
+ORDINARY = {f".{e}" for *_, group, exts in [*MAGIC, *ISO.values()] if group != "image" for e in exts.split()} | {f".{e}" for e in (
+    "txt md csv tsv log json jsonl xml html htm css scss js mjs ts tsx jsx c h cpp hpp cs java kt swift go rs php lua luau sql yml yaml toml ini cfg conf config properties env lock map gitignore srt vtt ass "
+    "docx docm dotx xlsx xlsm xltx pptx pptm ppsx odt ods odp epub mobi azw3 tex bib one onetoc2 pub vsdx wav mp3 mp4 m4v m4a mov avi mkv webm wmv wma flv mpg mpeg ts aac mid midi webp.part crdownload part tmp "
+    "iso img vhd vhdx vmdk ova torrent ttf otf woff woff2 eot fon blend blend1 fbx obj mtl stl gltf glb dae 3ds max rbxl rbxlx rbxm rbxmx unity prefab asset meta uasset umap pak vpk bsp sav save mcworld mcpack schem nbt "
+    "aep prproj veg flp als logicx cpr sesx aup aup3 band xd fig sketch indd idml ai eps url lnk rdp reg inf cat pdb lib o a obj exp ilk class pyc pyo whl egg gem nupkg deb rpm dmg pkg apk aab ipa msix appx wlock wra1th").split()}
+
+
+def pictures(files, trust=False, named=False):
+    """The pictures among these files, in the same order, judged by their first bytes.
+
+    named: believe the ending of a picture. trust: believe every ending people know, and only open the others. Opening every file of a PC takes minutes, because the antivirus looks at each one first."""
+    files = iter(files)
+    while True:
+        some = list(islice(files, 2000))
+        if not some:
+            return
+        ends = [os.path.splitext(str(f))[1].lower() for f in some]
+        ask = [f for f, end in zip(some, ends) if not ((trust or named) and end in PICTURES or trust and end in ORDINARY)]
+        good = {f for f, yes in zip(ask, fast.are_pictures(ask) or map(looks, ask)) if yes}
+        asked = set(ask)
+        yield from (f for f, end in zip(some, ends) if (f in good if f in asked else end in PICTURES))
+
+
+def looks(path):
+    try:
+        with open(path, "rb") as f:
+            return identify(f.read(300))[1] == "image"
+    except OSError:
+        return False
 
 
 def identify(head, names=None):

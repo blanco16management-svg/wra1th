@@ -32,7 +32,8 @@ def ready(data):
 def of(result):
     """The same for a result, worked out once and kept with it."""
     if getattr(result, "ready", None) is None:
-        result.ready = ready(result.export() if hasattr(result, "export") else result.data)
+        data = result.exported = result.export() if hasattr(result, "export") else result.data
+        result.ready = ready(data)
     return result.ready
 
 

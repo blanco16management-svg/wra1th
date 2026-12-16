@@ -106,6 +106,14 @@ NOTES = {
 QUIET = {"Pages with a password box", "Files opened in the browser", "Saved by an editing program", "Downloads that didn't finish", "Unencrypted pages", "Personal files", "Made by an image generator", "Visits from another device", "Connections to the internet"}  # too ordinary for a full scan
 
 
+PROGRAM = re.compile(r"(?i)\.(exe|msi|zip|rar|7z|bat|cmd|ps1|scr|jar|iso|dll|apk)$")
+BY_PLACE = defaultdict(list)  # {where to look: [(number of the rule, pattern)]}
+for _n, _rule in enumerate(RULES):
+    for _where, _rx in _rule[6].items():
+        BY_PLACE[_where].append((_n, _rx))
+OTHERS = [w for w in BY_PLACE if w not in ("name", "text", "host", "download_host", "search", "threat")]  # these look at the path of a program that ran
+
+
 def host(url):
     m = re.match(r"(?i)\w+://(?:[^/@]*@)?([^/:?#]+)", url or "")
     return m[1].lower() if m else ""
@@ -133,35 +141,37 @@ def views(data):
 def apply(data):
     """[{id, level, title, why, innocent, next, proof, events, last}] with the most important first."""
     hits, proof = defaultdict(list), defaultdict(set)
+    known = {}
+
+    def fits(where, text):
+        """Numbers of the rules that match this. Remembered: on one PC the same names and sites come back thousands of times."""
+        if (where, text) not in known:
+            known[where, text] = {n for n, rx in BY_PLACE[where] if rx.search(text)}
+        return known[where, text]
+
     for i, e, key, title, sub, url, fields, what in views(data):
         command = " ".join(str(fields[k]) for k in ("Command", "Runs", "Program", "Starts", "Loads") if fields.get(k))
         if OWN_LINE.match(fields.get("Command", title)):
             continue
-        looked = what == "looked"
-        site = host(url)
-        base = re.split(r"[\\/]", title)[-1].strip()
-        text = "\n".join(x for x in (title, sub, command) if x)
-        words = fields.get("Search") or title
-        for rule in RULES:
-            for where, rx in rule[6].items():
-                if where == "name":
-                    good = not looked and rx.search(base)
-                elif where == "text":
-                    good = not looked and rx.search(text)
-                elif where == "host":
-                    good = site and rx.search(site)
-                elif where == "download_host":
-                    good = what == "got" and re.search(r"(?i)\.(exe|msi|zip|rar|7z|bat|cmd|ps1|scr|jar|iso|dll|apk)$", base) and any(rx.search(h) for h in {site, *map(host, re.findall(r"https?://\S+", " ".join(map(str, fields.values()))))} if h)
-                elif where == "search":
-                    good = (key == "search" or key == "other" and "Search" in fields) and rx.search(words)
-                elif where == "threat":
-                    good = key in ("alert", "found") and ("Threat" in fields)
-                else:
-                    good = what == "ran" and rx.search(str(fields.get("Program") or sub))
-                if good:
-                    hits[rule[0]].append(i)
-                    proof[rule[0]].add(what)
-                    break
+        site, found = host(url), set()
+        if what != "looked":
+            found |= fits("name", re.split(r"[\\/]", title)[-1].strip())
+            found |= fits("text", "\n".join(x for x in (title, sub, command) if x))
+        if site:
+            found |= fits("host", site)
+        if what == "got" and PROGRAM.search(re.split(r"[\\/]", title)[-1].strip()):
+            for h in {site, *map(host, re.findall(r"https?://\S+", " ".join(map(str, fields.values()))))}:
+                found |= fits("download_host", h) if h else set()
+        if key == "search" or key == "other" and "Search" in fields:
+            found |= fits("search", fields.get("Search") or title)
+        if key in ("alert", "found") and "Threat" in fields:
+            found |= {n for n, _ in BY_PLACE["threat"]}
+        if what == "ran":
+            for where in OTHERS:
+                found |= fits(where, str(fields.get("Program") or sub))
+        for n in found:
+            hits[RULES[n][0]].append(i)
+            proof[RULES[n][0]].add(what)
     out = []
     for rid, level, title, why, innocent, nxt, _ in RULES:
         if hits[rid]:

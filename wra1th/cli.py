@@ -232,7 +232,7 @@ def evidence(paths, tool, o):
 
 def gather(paths, tool, o):
     import scanning
-    from readers import case as C, scanfile
+    from readers import case as C, fullscan, scanfile
     if len(paths) == 1 and scanfile.is_scan(paths[0]):
         about, results, main = scanning.read_scan(paths[0])
         if tool and tool not in results:
@@ -246,7 +246,7 @@ def gather(paths, tool, o):
             r = C.load(tool).run([system.this_pc()], step)
             about = {"name": system.computer(), "kind": "This PC", "note": "", "made": int(time.time())}
         else:
-            case = C.Case(paths or [system.this_pc()], step)
+            case = C.Case(paths or [system.this_pc()], step, want={tool} if tool else {t.id for t in C.TOOLS if t.scan and not (o.days and t.id in fullscan.SLOW)})
             if tool and tool not in case.found:
                 raise Problem(f"There's nothing for {C.BY_ID[tool].name} in there. Try:  " + ", ".join(f"wra1th {t}" for t in list(case.found)[:6]))
             r = case.run(tool, step) if tool else case.scan(step, days=o.days)
@@ -592,7 +592,7 @@ def disk(words, o):
                 step(0, f"{human_size(walk.sizes[walk.root][0])} in {walk.sizes[walk.root][1]:,} files so far…")
                 time.sleep(0.05)
     finally:
-        walk.halt = True
+        walk.stop()
     rows, big = walk.listing(walk.root), walk.biggest()
     if o.json:
         keys = ("name", "path", "dir", "size", "n")

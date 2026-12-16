@@ -68,7 +68,7 @@ def save(path, results, about):
         with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("scan.json", json.dumps(meta, ensure_ascii=False, indent=1))
             for tool, r in results.items():
-                z.writestr(f"results/{tool}.json", json.dumps(r.export(), ensure_ascii=False, separators=(",", ":")))
+                z.writestr(f"results/{tool}.json", json.dumps(getattr(r, "exported", None) or r.export(), ensure_ascii=False, separators=(",", ":")))
     return write(path, fill)
 
 

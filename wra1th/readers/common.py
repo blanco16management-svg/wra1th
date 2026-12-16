@@ -7,11 +7,14 @@ import re
 import shutil
 import sqlite3
 import tempfile
-from collections import namedtuple
+from collections import deque, namedtuple
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from functools import lru_cache
+from itertools import islice
 from pathlib import Path
 
+import fast
 from system import WINDOWS, denied
 
 MAX_HASH = 4 * 1000 ** 3  # don't fingerprint files above 4 GB, it takes minutes
@@ -402,42 +405,67 @@ def user_folders(root):
 
 def files_in(folder):
     try:
-        return sorted(x for x in Path(folder).iterdir() if x.is_file()) if folder else []
-    except OSError:
+        with os.scandir(folder or ()) as entries:
+            return sorted(Path(x.path) for x in entries if x.is_file())
+    except (OSError, TypeError):
         return []
 
 
-def junction(path):
-    """Windows has folders that only point at another folder, some of them in circles."""
-    try:
-        return bool(os.readlink(path))
-    except OSError:
-        return False
+def elsewhere(entry):
+    """A folder that only points at another folder. Windows has many of them, some in circles."""
+    return WINDOWS and entry.stat(follow_symlinks=False).st_reparse_tag in (0xA0000003, 0xA000000C)
 
 
-def in_the_cloud(path):
+def in_the_cloud(entry):
     """OneDrive files that aren't on the PC: reading one would download it."""
-    try:
-        return bool(os.lstat(path).st_file_attributes & 0x441000)
-    except OSError:
-        return True
+    return WINDOWS and bool(entry.stat(follow_symlinks=False).st_file_attributes & 0x441000)
 
 
 def walk(root, limit=60000, depth=8):
-    """Every file under a folder, bounded, without following links."""
-    root, n = Path(root), 0
-    base = len(root.parts)
-    for d, dirs, names in os.walk(root):
-        dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS and not x.endswith(".app") and not (WINDOWS and junction(os.path.join(d, x))))
-        if len(Path(d).parts) - base >= depth:
-            dirs[:] = []
-        for name in sorted(names):
+    """Every file under a folder, bounded, without following links. Asks Windows once per folder and never once per file: that's what makes it quick."""
+    quick = fast.walk(root, SKIP_DIRS, limit, depth)
+    if quick is not None:
+        yield from map(Path, quick)
+        return
+    todo, n = [(str(root), 0)], 0
+    while todo:
+        folder, deep = todo.pop()
+        dirs, files = [], []
+        try:
+            with os.scandir(folder) as entries:
+                for e in entries:
+                    try:
+                        if not e.is_dir():
+                            files.append((e.name, in_the_cloud(e)))
+                        elif deep < depth and e.name not in SKIP_DIRS and not e.name.endswith(".app") and not e.is_symlink() and not elsewhere(e):
+                            dirs.append(e.name)
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+        at = Path(folder)
+        for name, away in sorted(files):
             n += 1
             if n > limit:
                 return
-            if WINDOWS and in_the_cloud(os.path.join(d, name)):
-                continue
-            yield Path(d) / name
+            if not away:
+                yield at / name
+        todo += [(os.path.join(folder, x), deep + 1) for x in sorted(dirs, reverse=True)]
+
+
+def ahead(fn, items, n=8):
+    """fn for every item, several at the same time, with the answers in order. For work that mostly waits for the disk or the antivirus."""
+    items = iter(items)
+    with ThreadPoolExecutor(n) as pool:
+        waiting = deque(pool.submit(fn, x) for x in islice(items, n * 2))
+        try:
+            while waiting:
+                first = waiting.popleft()
+                yield first.result()
+                waiting.extend(pool.submit(fn, x) for x in islice(items, 1))
+        finally:
+            for x in waiting:
+                x.cancel()
 
 
 def owner(path):

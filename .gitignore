@@ -10,3 +10,4 @@ dist/
 .installed
 .once
 uv.lock
+rust/target/

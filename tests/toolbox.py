@@ -80,9 +80,10 @@ with tempfile.TemporaryDirectory() as d:
         links = False
     if not X.WINDOWS:
         os.chmod(root / "locked", 0)
-    scan, real = X.Scan(root), os.environ.get("SystemRoot")
+    real = os.environ.get("SystemRoot")
     if X.WINDOWS:  # files with several names are only looked for inside the Windows folder
         os.environ["SystemRoot"] = str(root)
+    scan = X.Scan(root)
     scan.walk()
     if X.WINDOWS:
         os.environ["SystemRoot"] = real

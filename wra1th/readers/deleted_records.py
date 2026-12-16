@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import re
+import sqlite3
 import struct
+from collections import Counter
 from pathlib import Path
 
+import fast
 from .common import Problem, Result, head, mac_absolute, read_all, SQLITE_MAGIC, sqlite_copy, unix, walk, webkit
 
 EXPLAIN = {
@@ -16,6 +19,8 @@ EXPLAIN = {
 }
 TIMEY = re.compile(r"(?i)time|date|created|modified|visited|added|accessed|sent|received|last_|when|stamp")
 MAX_SCAN = 96 << 20
+PLACES = ("Unused page", "Free space in the table", "Older copy in the -wal file")
+SEARCHING = "Searching unused space…"
 
 
 def varint(d, p):
@@ -31,8 +36,11 @@ def varint(d, p):
             return v, p + i + 1
 
 
+WIDTHS = (0, 1, 2, 3, 4, 6, 8, 8, 0, 0, -1, -1) + tuple((k - 12) // 2 for k in range(12, 128))
+
+
 def width(kind):
-    return (0, 1, 2, 3, 4, 6, 8, 8, 0, 0)[kind] if kind < 10 else -1 if kind < 12 else (kind - 12) // 2
+    return WIDTHS[kind] if kind < 128 else (kind - 12) // 2
 
 
 class Table:
@@ -92,8 +100,6 @@ class Digger:
         self.tables = [t for t in self.tables if t.n]
         self.owner, self.found, self.scanned, self.seen = {}, [], 0, set()
         self.wiped = self.free = 0
-        for t in self.tables:
-            self.claim(t.root, t)
 
     def page(self, n):
         return self.d[(n - 1) * self.size:n * self.size]
@@ -142,9 +148,15 @@ class Digger:
     def types(self, d, p, end):
         out = []
         while p < end:
-            k, p = varint(d, p)
-            if k is None or width(k) < 0 or width(k) > 1 << 24:
-                return None
+            k = d[p] if p < len(d) else None
+            if k is not None and k < 128:  # nearly always one byte
+                p += 1
+                if k == 10 or k == 11:
+                    return None
+            else:
+                k, p = varint(d, p)
+                if k in (None, 10, 11) or width(k) > 1 << 24:
+                    return None
             out.append(k)
         return out if p == end else None
 
@@ -317,8 +329,21 @@ class Digger:
             if vals is not None:
                 self.put(owner, types, vals, rowid, where, base + c, cut)
 
+    def quick(self, progress, wal):
+        """The same as run() by way of Rust. False when that doesn't work."""
+        spec = "\n".join(f"{t.root},{-1 if t.alias is None else t.alias}," + "".join(kind[0] + str(int(bool(c[2]))) for kind, c in zip(t.kinds, t.cols)) for t in self.tables)
+        got = fast.rows(self.d, wal, spec, MAX_SCAN, (lambda x: progress(x, SEARCHING)) if progress else None)
+        if got is None:
+            return False
+        self.scanned, self.free, self.wiped, rows = got
+        self.found = [(None if t is None else self.tables[t], row, [bytes.fromhex(v[0]) if isinstance(v, list) else v for v in vals], PLACES[place], at, bool(cut)) for t, row, place, at, cut, vals in rows]
+        return True
+
     def run(self, progress=None, wal=b""):
-        pages = len(self.d) // self.size
+        if self.quick(progress, wal):
+            return
+        for t in self.tables:
+            self.claim(t.root, t)
         for i, (n, trunk) in enumerate(self.freelist()):
             if self.scanned > MAX_SCAN:
                 break
@@ -328,20 +353,19 @@ class Digger:
                 self.wiped += len(p)
                 continue
             lo = 8 + 4 * min(struct.unpack_from(">I", p, 4)[0], self.size // 4 - 2) if trunk else 0
-            self.carve(p, min(lo, self.usable), self.usable, None, "Unused page", (n - 1) * self.size)
+            self.carve(p, min(lo, self.usable), self.usable, None, PLACES[0], (n - 1) * self.size)
         for i, (n, t) in enumerate(list(self.owner.items())):
             if progress and i % 200 == 0:
-                progress(i / max(1, len(self.owner)), "Searching unused space…")
+                progress(i / max(1, len(self.owner)), SEARCHING)
             if self.scanned > MAX_SCAN:
                 break
-            self.leaf(self.page(n), n, t, "Free space in the table", (n - 1) * self.size)
+            self.leaf(self.page(n), n, t, PLACES[1], (n - 1) * self.size)
         if len(wal) > 32 and wal[:4] in (b"\x37\x7f\x06\x82", b"\x37\x7f\x06\x83"):
             p = 32
             while p + 24 + self.size <= len(wal) and self.scanned <= MAX_SCAN:
                 n = struct.unpack_from(">I", wal, p)[0]
-                self.leaf(wal[p + 24:p + 24 + self.size], n, self.owner.get(n), "Older copy in the -wal file", p + 24, live=False)
+                self.leaf(wal[p + 24:p + 24 + self.size], n, self.owner.get(n), PLACES[2], p + 24, live=False)
                 p += 24 + self.size
-        return pages
 
 
 def same(a, b):
@@ -353,8 +377,36 @@ def same(a, b):
     return a == b
 
 
-def state(con, t, rowid, vals):
+class Finder:
+    """Looks up whether a row still exists. Without an index the database reads its whole table for every question, so after a few of them the temporary copy gets one."""
+
+    def __init__(self, con):
+        self.con, self.asked, self.made = con, Counter(), {}
+        try:
+            con.execute("PRAGMA synchronous=OFF")
+        except sqlite3.Error:
+            pass
+
+    def by(self, table, pick):
+        """Words for the query that make it use the index on the longest value, which tells rows apart best."""
+        col = max(pick, key=lambda x: len(str(x[1])))[0]
+        key = (table, col)
+        self.asked[key] += 1
+        if self.asked[key] < 20:
+            return ""
+        if key not in self.made:
+            name = f"wra1th_{len(self.made)}"
+            try:
+                self.con.execute(f'CREATE INDEX "{name}" ON {table} ({col})')
+                self.made[key] = f' INDEXED BY "{name}"'
+            except sqlite3.Error:  # a damaged table, or one that isn't really a table
+                self.made[key] = ""
+        return self.made[key]
+
+
+def state(find, t, rowid, vals):
     """'live' when the row is still in the table, 'changed' when a newer version is, otherwise 'deleted'."""
+    con = find.con
     cols = [c[0] for c in t.cols[:len(vals)]]
     names = ", ".join('"' + c.replace('"', '""') + '"' for c in cols)
     table = '"' + t.name.replace('"', '""') + '"'
@@ -364,9 +416,9 @@ def state(con, t, rowid, vals):
             if row is None:
                 return "deleted"
             return "live" if all(same(a, b) for a, b in zip(row, vals)) else "changed"
-        pick = [(c, v) for i, (c, v) in enumerate(zip(cols, vals)) if v is not None and i != t.alias]
-        sql = " AND ".join('"' + c.replace('"', '""') + '"=?' for c, _ in pick)
-        return "live" if con.execute(f"SELECT 1 FROM {table} WHERE {sql} LIMIT 1", [v for _, v in pick]).fetchone() else "deleted"
+        pick = [('"' + c.replace('"', '""') + '"', v) for i, (c, v) in enumerate(zip(cols, vals)) if v is not None and i != t.alias]
+        sql = " AND ".join(c + "=?" for c, _ in pick)
+        return "live" if con.execute(f"SELECT 1 FROM {table}{find.by(table, pick)} WHERE {sql} LIMIT 1", [v for _, v in pick]).fetchone() else "deleted"
     except Exception:
         return "deleted"
 
@@ -414,8 +466,9 @@ def run(paths, progress=None):
                 free, wiped = free + g.free, wiped + g.wiped
                 if g.scanned > MAX_SCAN:
                     res.warn(f"{f.name} has so much unused space that only the first part was searched.")
+                find = Finder(con)
                 for t, rowid, vals, where, at, cut in g.found:
-                    what = state(con, t, rowid, vals) if t else "unknown"
+                    what = state(find, t, rowid, vals) if t else "unknown"
                     if what == "live":
                         continue
                     names = [c[0] for c in t.cols] if t else [f"Column {n + 1}" for n in range(len(vals))]

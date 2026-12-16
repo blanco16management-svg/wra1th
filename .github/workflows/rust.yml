@@ -1,0 +1,44 @@
+# Builds the Rust part for Windows and Mac. The two files it gives belong in wra1th/.
+name: rust
+on:
+  workflow_dispatch:
+  push:
+    paths: ["rust/**", ".github/workflows/rust.yml"]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static -C control-flow-guard
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --target x86_64-pc-windows-msvc
+        working-directory: rust
+      - run: |
+          Copy-Item rust\target\x86_64-pc-windows-msvc\release\wra1th_fast.dll wra1th\
+          python -X utf8 tests\fast.py 400 --must
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: wra1th/wra1th_fast.dll
+          if-no-files-found: error
+  mac:
+    runs-on: macos-latest
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          for t in aarch64 x86_64; do cargo build --release --target $t-apple-darwin; done
+          lipo -create target/*-apple-darwin/release/libwra1th_fast.dylib -output ../wra1th/wra1th_fast.dylib
+          codesign -s - -f ../wra1th/wra1th_fast.dylib
+        working-directory: rust
+      - run: /usr/bin/python3 tests/fast.py 400 --must
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: wra1th/wra1th_fast.dylib
+          if-no-files-found: error

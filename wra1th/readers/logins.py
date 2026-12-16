@@ -24,6 +24,16 @@ LOGON = {"2": "at the keyboard", "3": "over the network", "4": "by a scheduled t
 WHY = {"0xc0000064": "no such account", "0xc000006a": "wrong password", "0xc0000234": "account locked", "0xc0000072": "account disabled",
        "0xc000006f": "outside allowed hours", "0xc0000070": "not allowed from that computer", "0xc0000193": "account expired",
        "0xc0000071": "password expired", "0xc0000133": "clocks too far apart", "0xc0000224": "password must be changed", "0xc000015b": "login type not allowed"}
+# Which part of Windows writes what: {its name: (who reads it below, the numbers that mean something)}. Everything else is only counted, unless you open a single log.
+HANDLERS = {
+    "Microsoft-Windows-Security-Auditing": ("security", {4616, 4624, 4625, 4634, 4647, 4648, 4672, 4688, 4697, 4698, 4699, 4702, 4720, 4722, 4723, 4724, 4725, 4726, 4728, 4729, 4732, 4733, 4738, 4740, 4756, 4757, 4767, 4781, 4800, 4801}),
+    "Microsoft-Windows-Eventlog": ("eventlog", {104, 1102}), "EventLog": ("power", {6005, 6006, 6008}), "Eventlog": ("power", {6005, 6006, 6008}),
+    "Microsoft-Windows-Kernel-Power": ("kernel", {42}), "Microsoft-Windows-Power-Troubleshooter": ("kernel", {1, 42}), "User32": ("user32", {1074}), "USER32": ("user32", {1074}),
+    "Service Control Manager": ("service", {7045}), "Microsoft-Windows-TerminalServices-LocalSessionManager": ("session", {21, 23, 24, 25, 1149}),
+    "Microsoft-Windows-TerminalServices-RemoteConnectionManager": ("session", {21, 23, 24, 25, 1149}), "Microsoft-Windows-Windows Defender": ("defender", {1006, 1007, 1013, 1116, 1117, 5001, 5010, 5012}),
+    "Microsoft-Windows-PowerShell": ("powershell", {4104}), "Microsoft-Windows-TaskScheduler": ("task", {106, 140, 141}), "Microsoft-Windows-WLAN-AutoConfig": ("wifi", {8001, 8003}),
+    "Microsoft-Windows-Partition": ("disk", {1006}), "Microsoft-Windows-UserPnp": ("driver", {20001}), "MsiInstaller": ("msi", {1033, 1034, 11707, 11724}),
+}
 MACHINE = {"system", "local service", "network service", "anonymous logon", "-", "", "iusr"}
 
 
@@ -32,7 +42,11 @@ def is_machine(name):
     return n in MACHINE or n.endswith("$") or re.match(r"(dwm|umfd)-\d+$", n) is not None
 
 
-def run(paths, progress=None):
+MATTERS = {who: numbers for who, (_, numbers) in HANDLERS.items()}
+
+
+def run(paths, progress=None, since=None):
+    """since: only events after this moment."""
     ev = gather(paths, {"SOFTWARE"})
     if not ev["evtx"]:
         raise Problem("No event logs in there. I look for .evtx files, such as Security.evtx and System.evtx.")
@@ -46,29 +60,32 @@ def run(paths, progress=None):
     names, skipped, others = accounts(ev), Counter(), []
     flags = defaultdict(list)
     ctx = Ctx(res, names, flags, skipped, others)
-    damaged = 0
+    damaged = routine = 0
+    loose = not ev.drives and len(ev["evtx"]) <= 3
     for i, f in enumerate(ev["evtx"]):
         step = lambda x: progress((i + x) / len(ev["evtx"]), f"Reading {f.name}…") if progress else None
         step(0)
         seen = set()
         try:
-            for e in evtx.events(f, step):
+            for e in evtx.events(f, step, None if loose else MATTERS, since):
                 if e["record"] in seen:
                     continue  # the same record left over in an old block
                 seen.add(e["record"])
-                ctx.handle(e, f.name)
+                if e["data"] is None:
+                    routine += 1
+                else:
+                    ctx.handle(e, f.name)
             damaged += evtx.events.damaged
         except Problem as p:
             if len(ev["evtx"]) == 1:
                 raise
             res.warn(str(p))
     ctx.finish()
-    loose = not ev.drives and len(ev["evtx"]) <= 3
     if loose and len(others) <= 20000:
         for e, src in others:
             ctx.other(e, src)
-    elif others:
-        res.fact("Left out", f"{count(len(others), 'technical event')} without special meaning. Open a single log file to see everything in it")
+    elif others or routine:
+        res.fact("Left out", f"{count(len(others) + routine, 'technical event')} without special meaning. Open a single log file to see everything in it")
     if skipped:
         res.fact("Left out", f"{count(sum(skipped.values()), 'routine event')} where Windows signed in to itself")
     if damaged:
@@ -140,12 +157,7 @@ class Ctx:
 
     def handle(self, e, src):
         prov, n, d = e["provider"], e["id"], dict(e["data"])
-        fn = {"Microsoft-Windows-Security-Auditing": self.security, "Microsoft-Windows-Eventlog": self.eventlog, "EventLog": self.power, "Eventlog": self.power,
-              "Microsoft-Windows-Kernel-Power": self.kernel, "Microsoft-Windows-Power-Troubleshooter": self.kernel, "User32": self.user32, "USER32": self.user32,
-              "Service Control Manager": self.service, "Microsoft-Windows-TerminalServices-LocalSessionManager": self.session,
-              "Microsoft-Windows-TerminalServices-RemoteConnectionManager": self.session, "Microsoft-Windows-Windows Defender": self.defender,
-              "Microsoft-Windows-PowerShell": self.powershell, "Microsoft-Windows-TaskScheduler": self.task, "Microsoft-Windows-WLAN-AutoConfig": self.wifi,
-              "Microsoft-Windows-Partition": self.disk, "Microsoft-Windows-UserPnp": self.driver, "MsiInstaller": self.msi}.get(prov)
+        fn = getattr(self, HANDLERS[prov][0]) if prov in HANDLERS else None
         if not (fn and fn(e, src, n, d)):
             self.others.append((e, src))
 
