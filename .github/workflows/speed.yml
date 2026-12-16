@@ -1,9 +1,7 @@
-# Old against new on a Windows PC with the antivirus on. Only started by hand or from the test branch.
+# The version on main against another branch, on a Windows PC with the antivirus on. Only started by hand.
 name: speed
 on:
   workflow_dispatch:
-  push:
-    branches: [wra1th]
 permissions:
   contents: read
 jobs:

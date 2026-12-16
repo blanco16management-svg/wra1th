@@ -3,7 +3,7 @@ name: rust
 on:
   workflow_dispatch:
   push:
-    paths: ["rust/**", ".github/workflows/rust.yml"]
+    paths: ["rust/**", "tests/fast.py", ".github/workflows/rust.yml"]
 permissions:
   contents: read
 jobs:
