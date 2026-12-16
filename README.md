@@ -20,11 +20,34 @@ irm https://blanco16management-svg.github.io/wra1th | iex
 
 That's all. It asks nothing, needs no administrator rights, and opens the menu. After that, just type `wra1th`, or `w1` for short.
 
-Do you have Python already? Then this works too:
+Do you have Python already? Then pip works too. Mind the `-pc` at the end:
 
 ```powershell
 pip install wra1th-pc
 ```
+
+<details>
+<summary><b>pip doesn't work, or PowerShell doesn't know wra1th afterwards</b></summary>
+
+<br>
+
+**Windows doesn't know `pip` or `wra1th`.** Python is there, but its commands aren't. This always works:
+
+```powershell
+py -m pip install wra1th-pc
+py -m wra1th
+```
+
+**A Mac says “externally-managed-environment”.** Homebrew's Python refuses every `pip install`. Use one of these:
+
+```sh
+uv tool install wra1th-pc
+pipx install wra1th-pc
+```
+
+**“No matching distribution found for wra1th”.** The package is called `wra1th-pc`, because somebody else has a package with nearly the same name.
+
+</details>
 
 <details>
 <summary><b>Run it once without installing, or use a Mac</b></summary>
@@ -138,7 +161,7 @@ wra1th ports --json | ConvertFrom-Json | Where-Object port -lt 1024
 
 - **A scan only reads.** The only new thing on the PC is the scan itself, saved on the desktop.
 - **It stays with you.** A scan is never uploaded. WRA1TH only goes online for things that need it, like the speed test, updates, and looking up your public address.
-- **No account, no ads, no tracking.** All the code is here to read, and it uses nothing but Python itself.
+- **No account, no ads, no tracking.** All the code is here to read: Python, and Rust for the heavy work of a scan. Nothing else is needed.
 - **Only scan computers you're allowed to look at.** A scan holds private things, so think before you share one or give it to an AI.
 
 ## Questions
@@ -159,6 +182,14 @@ Windows only lets administrators read them. The menu offers to ask for permissio
 <summary><b>My antivirus reacts to it. Why?</b></summary>
 <br>
 WRA1TH contains the names of known hacking tools, because it looks for them. Some scanners react to the names alone. If you're unsure, read the code here before you run it.
+<br><br>
+The file <code>wra1th_fast.dll</code> is the Rust part, built by GitHub from the folder <code>rust</code>. If Windows or your antivirus blocks it, WRA1TH does the same work in Python, only slower.
+</details>
+
+<details>
+<summary><b>Does a scan look inside every file?</b></summary>
+<br>
+No, that would take very long. On a whole PC, files with a well-known ending are taken for what they say. To look for pictures disguised as something else, scan that one folder: there every file is opened.
 </details>
 
 <details>

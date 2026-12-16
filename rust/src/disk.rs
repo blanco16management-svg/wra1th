@@ -41,12 +41,13 @@ fn facts(m: &Metadata, _: &Path, _: bool) -> Option<(u64, u64, (u64, u64))> {
 #[cfg(windows)]
 fn facts(m: &Metadata, path: &Path, shared: bool) -> Option<(u64, u64, (u64, u64))> {
     use std::os::windows::fs::MetadataExt;
-    let took = if m.file_attributes() & 0x441000 != 0 { 0 } else { m.file_size() }; // only in OneDrive
+    let here = m.file_attributes() & 0x441000 == 0; // and not only in OneDrive
     if shared && m.file_size() > 65536 {
-        let (links, id) = names::of(path)?; // a much slower question, so it's only asked where Windows gives files several names
-        return Some((took, links, id));
+        // A much slower question, so it's only asked where Windows gives files several names. It also has the real size: a folder can hold an old one for the other names.
+        let (size, links, id) = names::of(path)?;
+        return Some((if here { size } else { 0 }, links, id));
     }
-    Some((took, 1, (0, 0)))
+    Some((if here { m.file_size() } else { 0 }, 1, (0, 0)))
 }
 
 #[cfg(windows)]
@@ -72,8 +73,8 @@ mod names {
         fn CloseHandle(h: *mut c_void) -> i32;
     }
 
-    /// (how many names, which file). Opened without asking to read it, so nothing gets in the way and nothing changes.
-    pub fn of(path: &Path) -> Option<(u64, (u64, u64))> {
+    /// (size, how many names, which file). Opened without asking to read it, so nothing gets in the way and nothing changes.
+    pub fn of(path: &Path) -> Option<(u64, u64, (u64, u64))> {
         let mut name: Vec<u16> = path.as_os_str().encode_wide().collect();
         if name.len() > 240 && name.get(1) == Some(&(b':' as u16)) {
             name.splice(0..0, r"\\?\".encode_utf16());
@@ -87,7 +88,7 @@ mod names {
             let mut i = Info::default();
             let good = GetFileInformationByHandle(h, &mut i) != 0;
             CloseHandle(h);
-            good.then_some((i.links as u64, (i.volume as u64, (i.index[0] as u64) << 32 | i.index[1] as u64)))
+            good.then_some(((i.size[0] as u64) << 32 | i.size[1] as u64, i.links as u64, (i.volume as u64, (i.index[0] as u64) << 32 | i.index[1] as u64)))
         }
     }
 }

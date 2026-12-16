@@ -98,6 +98,11 @@ for root in (tree, pc):
     a, b = count(root), python(lambda: count(root))
     assert a[0] == b[0] and [x[0] for x in a[1]] == [x[0] for x in b[1]] and a[2:] == b[2:], (root, a[0], b[0])
 
+if toolbox.WINDOWS:  # files with several names, and some that change while we look
+    a, b = (fn() for fn in (lambda: count(os.path.join(os.environ["SystemRoot"], "System32")), lambda: python(lambda: count(os.path.join(os.environ["SystemRoot"], "System32")))))
+    print("System32:", a[0], b[0], "not read:", a[3], b[3])
+    assert abs(a[0][0] - b[0][0]) < b[0][0] / 2000 and abs(a[0][1] - b[0][1]) < 50 and abs(a[3] - b[3]) < 50
+
 # ── event logs: in a damaged one, one of the two may give up a little sooner ──
 log, differ, events, f = (pc / "Windows/System32/winevt/Logs/Security.evtx").read_bytes(), 0, 0, tmp / "x.evtx"
 for i in range(rounds):

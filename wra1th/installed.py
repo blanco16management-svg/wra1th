@@ -12,7 +12,7 @@ import system
 import tui
 from tui import short
 
-VERSION = "3.0.2"
+VERSION = "3.0.3"
 REPO = "blanco16management-svg/wra1th"
 SITE = "https://blanco16management-svg.github.io/wra1th"  # serves install.ps1, and install.sh as /mac
 HERE = Path(__file__).resolve().parent

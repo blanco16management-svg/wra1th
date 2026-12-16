@@ -169,16 +169,24 @@ jobs:
           if ($LASTEXITCODE) { throw 'pip' }
           wra1th --version; w1 ports 445
           if ($LASTEXITCODE) { throw 'pip command' }
+          python -m wra1th --version   # for a PC that doesn't know the command
+          if ($LASTEXITCODE) { throw 'python -m' }
+          cd $env:TEMP; python -c "import sys,wra1th,os; sys.path.insert(0,os.path.dirname(wra1th.__file__)); import fast; print('Rust part', fast.lib().w_version())"
+          if ($LASTEXITCODE) { throw 'the Rust part should come along with pip' }
           wra1th uninstall
           if ($LASTEXITCODE) { throw 'pip uninstall' }
       - name: With pip from PyPI
         if: ${{ !cancelled() }}
         shell: powershell
         run: |
-          python -m pip install -q --disable-pip-version-check wra1th-pc
+          python -m pip install -q --disable-pip-version-check wra1th-pc==3.0.2
           if ($LASTEXITCODE) { throw 'pypi' }
           wra1th --version; w1 ports 445
           if ($LASTEXITCODE) { throw 'pypi command' }
+          wra1th update   # to the newest one, while the command itself is running
+          if ($LASTEXITCODE) { throw 'pypi update' }
+          wra1th --version
+          if ($LASTEXITCODE) { throw 'pypi after the update' }
           wra1th uninstall
           if ($LASTEXITCODE) { throw 'pypi uninstall' }
       - name: The short line from the internet, and an update
