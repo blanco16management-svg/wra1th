@@ -26,7 +26,7 @@ w1 = "wra1th.__main__:run"
 packages = ["wra1th", "wra1th.readers", "wra1th.prompts"]
 
 [tool.setuptools.package-data]
-"wra1th" = ["prompts/*"]
+"wra1th" = ["prompts/*", "wra1th_fast.*"]
 "wra1th.readers" = ["page.html"]
 
 [tool.setuptools.dynamic]

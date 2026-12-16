@@ -7,7 +7,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - run: for t in check json_files pack cli toolbox vault; do /usr/bin/python3 tests/$t.py || exit 1; done
+      - run: for t in check json_files pack cli toolbox vault; do /usr/bin/python3 tests/$t.py && WRA1TH_RUST=0 /usr/bin/python3 tests/$t.py || exit 1; done; /usr/bin/python3 tests/fast.py --must
       - name: Install with the one line
         run: |
           mkdir -p ~/.local/bin ~/.local/share/wraith
@@ -88,6 +88,9 @@ jobs:
         run: |
           $py = "$env:LOCALAPPDATA\wra1th\python\tools\python.exe"
           foreach ($t in 'check', 'json_files', 'cli', 'toolbox', 'vault', 'pack', 'windows') { & $py -X utf8 "tests\$t.py"; if ($LASTEXITCODE) { $bad += " $t" } }
+          & $py -X utf8 tests\fast.py --must; if ($LASTEXITCODE) { $bad += ' fast' }
+          $env:WRA1TH_RUST = '0'   # and the same without the Rust part
+          foreach ($t in 'check', 'toolbox', 'windows') { & $py -X utf8 "tests\$t.py"; if ($LASTEXITCODE) { $bad += " $t without Rust" } }
           if ($bad) { throw "these failed:$bad" }
       - name: Scan this PC
         if: ${{ !cancelled() }}
@@ -113,6 +116,22 @@ jobs:
           call "%LOCALAPPDATA%\Microsoft\WindowsApps\wra1th.cmd" --version || exit /b 1
           set "WRA1TH_MODE="
           powershell -NoProfile -ExecutionPolicy Bypass -Command "$env:WRAITH_MODE='update'; irm %RAW%/install.ps1 | iex; exit $LASTEXITCODE"
+      - name: Update while WRA1TH is open
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          $base = "$env:LOCALAPPDATA\wra1th"
+          $code = "import sys,time; sys.path.insert(0,r'$base\app'); import fast; print(fast.lib().w_version(),flush=True); time.sleep(600)"
+          $open = Start-Process "$base\python\tools\python.exe" -ArgumentList '-c', "`"$code`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\open.txt"
+          Start-Sleep 4
+          if (-not (Get-Content "$env:TEMP\open.txt")) { throw 'the Rust part did not load' }
+          $env:WRA1TH_MODE = 'update'
+          irm $env:SITE | iex
+          if ($LASTEXITCODE) { throw 'an open WRA1TH should not stop an update' }
+          if (-not (Test-Path "$base\app\wra1th_fast.dll") -or -not (Test-Path "$base\old-*.dll")) { throw 'moved aside' }
+          Stop-Process $open; Start-Sleep 2
+          irm $env:SITE | iex
+          if (Test-Path "$base\old-*.dll") { throw 'the old one should be gone by now' }
       - name: Run once, in a folder with spaces and letters
         if: ${{ !cancelled() }}
         shell: powershell

@@ -67,6 +67,49 @@ for text in (SWEDISH, SWEDISH.replace("LYSSNAR", "LISTENING").replace("I VÄNTEL
     assert [(r["port"], r["pid"], X.reach(r["at"])) for r in rows] == [(135, 1044, "everybody on the network"), (5432, 6120, "only this computer"), (49700, 6120, "only this computer")] and rows[1]["name"] == "databas å.exe"
 assert X.only_here("::ffff:127.0.0.1") and not X.only_here("*") and not X.only_here("0.0.0.0") and X.show("bad\x1b[31m\x9bname\n") == "bad[31mname "
 
+# ── Windows' own list of programs, as it sits in memory ──
+import struct  # noqa: E402
+import winproc  # noqa: E402
+BASE, block = 0x7FF000000000, b""
+for n, (pid, up, name, threads) in enumerate(((0, 0, "", 4), (4, 0, "System", 200), (1044, 700, "svchost.exe", 9), (6120, 4, "databas å.exe", 0))):
+    word, at = name.encode("utf-16-le"), len(block)
+    row = struct.pack("<II", 0 if n == 3 else 184 + len(word), threads) + bytes(24) + struct.pack("<QQQHHIQ", 5 + n, 10 ** 7, 2 * 10 ** 7, len(word), len(word) + 2, 0, BASE + at + 184 if word else 0) + bytes(8) + struct.pack("<QQ", pid, up) + bytes(48) + struct.pack("<Q", 4096 * n) + bytes(32)
+    assert len(row) == 184
+    block += row + word
+got = winproc.parse(block, BASE)
+assert [(p["pid"], p["ppid"], p["name"], p["threads"], p["made"], p["time"], p["mem"]) for p in got] == [(0, 0, "System Idle Process", 4, 5, 3.0, 0), (4, 0, "System", 200, 6, 3.0, 4096), (1044, 700, "svchost.exe", 9, 7, 3.0, 8192), (6120, 4, "databas å.exe", 0, 8, 3.0, 12288)], got
+
+
+# ── the window: only lines that changed are written again ──
+class Wall:
+    text = ""
+
+    def write(self, s):
+        self.text = s
+
+
+class Clock(X.tui.Screen):
+    n = 0
+
+    def render(self, w, h):
+        return ["top", f"second {self.n}", "same"] + [""] * (h - 3)
+
+
+app = X.tui.App()
+app.term = Wall()
+app.push(Clock(app))
+app.draw()
+assert "top" in app.term.text and "second 0" in app.term.text and app.term.text.count("\r\n") == 23
+app.stack[0].n, app.term.text = 1, ""
+app.draw(False)
+assert "\x1b[2H" in app.term.text and "second 1" in app.term.text and "top" not in app.term.text and "same" not in app.term.text
+app.term.text = ""
+app.draw(False)
+assert app.term.text == ""
+app.size = (80, 30)
+app.draw(False)
+assert "top" in app.term.text and app.term.text.count("\r\n") == 29
+
 # ── the disk ──
 with tempfile.TemporaryDirectory() as d:
     root = Path(os.path.realpath(d)) / "tree"

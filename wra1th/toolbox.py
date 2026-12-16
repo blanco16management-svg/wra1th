@@ -15,6 +15,7 @@ import shutil
 import signal
 import socket
 import stat
+import struct
 import subprocess
 import threading
 import time
@@ -203,7 +204,10 @@ def percent(now, before, seconds, cores):
 
 
 def processes():
-    return parse_windows_processes(power(PS_WINDOWS)) if WINDOWS else parse_ps(call(["/bin/ps", "-axwwo", "pid=,ppid=,uid=,pcpu=,rss=,comm="])[1])
+    if WINDOWS:
+        import winproc
+        return [{**p, "name": show(p["name"])} for p in winproc.processes()] or parse_windows_processes(power(PS_WINDOWS))
+    return parse_ps(call(["/bin/ps", "-axwwo", "pid=,ppid=,uid=,pcpu=,rss=,comm="])[1])
 
 
 def family(rows, pid=None):
@@ -226,7 +230,9 @@ def refuse(pid, name, mine=()):
 
 def alive(pid):
     if WINDOWS:
-        return pid in parse_tasklist(call([tool("tasklist.exe"), "/fi", f"PID eq {int(pid)}", "/fo", "csv", "/nh"])[1])
+        import winproc
+        there = winproc.alive(pid)
+        return there if there is not None else pid in parse_tasklist(call([tool("tasklist.exe"), "/fi", f"PID eq {int(pid)}", "/fo", "csv", "/nh"])[1])
     state = call(["/bin/ps", "-o", "stat=", "-p", str(int(pid))])[1].strip()
     return bool(state) and not state.startswith("Z")
 
@@ -411,9 +417,18 @@ def parse_tasklist(text):
     return {int(r[1]): show(r[0]) for r in csv.reader(text.splitlines()) if len(r) >= 4 and r[1].isdigit()}
 
 
+def listening():
+    """Windows' own list of programs that wait for connections."""
+    from readers.connections import table
+    try:
+        return gather_ports([(pid, "", at, port) for family in (2, 23) for pid, at, port, _, _, state in table(family) if state == 2])
+    except (OSError, AttributeError, struct.error):
+        return []
+
+
 def ports():
     if WINDOWS:
-        rows = parse_netstat(call([tool("netstat.exe"), "-ano"], 20)[1], parse_tasklist(call([tool("tasklist.exe"), "/fo", "csv", "/nh"], 20)[1]))
+        rows = listening() or parse_netstat(call([tool("netstat.exe"), "-ano"], 20)[1], parse_tasklist(call([tool("tasklist.exe"), "/fo", "csv", "/nh"], 20)[1]))
     else:
         code, text = call(["/usr/sbin/lsof", "+c", "0", "-nP", "-iTCP", "-sTCP:LISTEN", "-FpcnL"], 20)
         if code is None:
@@ -716,6 +731,9 @@ class Folder(ListScreen):
     def total(self):
         return max(1, self.scan.sizes.get(self.path, (1, 0))[0])
 
+    def animating(self):
+        return super().animating() or not self.scan.done
+
     def about(self, _):
         size, n = self.scan.sizes.get(self.path, (0, 0))
         left = f"{b(human_size(size))} {muted('in ' + plural(n, 'file').replace(str(n), f'{n:,}'))}"
@@ -768,6 +786,9 @@ class Biggest(ListScreen):
     def get(self):
         self.refresh = 0 if self.scan.done else 1
         return self.scan.biggest()
+
+    def animating(self):
+        return super().animating() or not self.scan.done
 
 
 class Disk(DashScreen):

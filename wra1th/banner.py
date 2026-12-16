@@ -146,8 +146,11 @@ def draw(width, t=0.0, formed=1.0, sweep=None, crack=0.0):
     return lines
 
 
+REST = round((INTRO + (WIDTH + 24) / 60) * 15) / 15  # when the letters are there and the light has passed over them
+
+
 class Banner:
-    """The letters form once, then the smoke keeps drifting until you've been away for a while."""
+    """The letters form once. On a Mac the smoke then keeps drifting until you've been away for a while; on Windows it rests, because every picture costs the window there a lot of work."""
 
     def __init__(self, still=False):
         self.still, self.began, self.seen = still, None, time.time()
@@ -159,7 +162,7 @@ class Banner:
             self.began = min(self.began, time.time() - INTRO)
 
     def moving(self):
-        return not self.still and (self.began is None or time.time() - self.seen < AWAKE)
+        return not self.still and (self.began is None or (time.time() - self.began < REST + 0.2 if tui.WINDOWS else time.time() - self.seen < AWAKE))
 
     def lines(self, width):
         if self.still:
@@ -168,6 +171,8 @@ class Banner:
         if self.began is None:
             self.began = now
         t = now - self.began
+        if tui.WINDOWS and t >= REST:
+            return self.at(width, REST, 1.0, None, 0.0)
         into = (t - INTRO) % SWEEP
         sweep = into * 60 - 6 if t > INTRO and into * 60 < WIDTH + 24 else None
         since = t - INTRO if t < INTRO + 1 else into - SWEEP + 0.3  # it cracks once when it's ready, and right before every flash

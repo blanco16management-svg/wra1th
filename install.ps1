@@ -136,7 +136,13 @@
             }
         }
         $app = Join-Path $base 'app'
-        if (Test-Path -LiteralPath $app) { Remove-Item -LiteralPath $app -Recurse -Force }
+        Get-ChildItem -LiteralPath $base -Filter 'old-*.dll' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $app) {
+            foreach ($f in @(Get-ChildItem -LiteralPath $app -Filter '*.dll')) {  # a WRA1TH that's still open holds on to this file: Windows lets it move, but not go
+                Move-Item -LiteralPath $f.FullName -Destination (Join-Path $base ('old-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.dll'))
+            }
+            Remove-Item -LiteralPath $app -Recurse -Force
+        }
         Move-Item -LiteralPath $work -Destination $app
         $main = Join-Path $app 'main.py'
 

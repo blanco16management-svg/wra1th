@@ -1,0 +1,51 @@
+# Old against new on a Windows PC with the antivirus on. Only started by hand or from the test branch.
+name: speed
+on:
+  workflow_dispatch:
+  push:
+    branches: [wra1th]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: old
+      - name: Antivirus on, like at home
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          foreach ($k in 'ExclusionPath', 'ExclusionProcess', 'ExclusionExtension') { foreach ($x in @((Get-MpPreference).$k)) { if ($x) { "taking away: $k $x"; $h = @{ $k = $x }; Remove-MpPreference @h } } }
+          Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender' -Name * -ErrorAction SilentlyContinue
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableIOAVProtection $false -DisableBehaviorMonitoring $false
+          Start-Sleep 10
+          Get-MpComputerStatus | Select-Object AMServiceEnabled, RealTimeProtectionEnabled, OnAccessProtectionEnabled, AntivirusSignatureVersion | Format-List
+          exit 0
+      - name: Make a PC
+        shell: cmd
+        run: python -X utf8 tests\fake_pc.py "%RUNNER_TEMP%\pc" 1
+      - name: Old, new, old, new
+        shell: cmd
+        run: |
+          for %%r in (1 2) do (
+            echo == OLD %%r
+            python -X utf8 tests\speed.py old\wra1th "%RUNNER_TEMP%\pc" "%ProgramFiles%" "%ProgramFiles(x86)%" "%SystemRoot%\System32"
+            echo == NEW %%r
+            python -X utf8 tests\speed.py wra1th "%RUNNER_TEMP%\pc" "%ProgramFiles%" "%ProgramFiles(x86)%" "%SystemRoot%\System32"
+          )
+          set WRA1TH_RUST=0
+          echo == NEW WITHOUT RUST
+          python -X utf8 tests\speed.py wra1th "%RUNNER_TEMP%\pc" "%ProgramFiles%"
+          exit /b 0
+      - name: Does the antivirus mind the Rust part
+        shell: powershell
+        run: |
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "$PWD\wra1th\wra1th_fast.dll" -DisableRemediation
+          "answer: $LASTEXITCODE"
+          if ($LASTEXITCODE -eq 2) { throw 'it does' }
+          exit 0

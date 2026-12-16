@@ -1157,7 +1157,7 @@ class ListScreen(Screen):
             self.reload()
 
     def animating(self):
-        return self.items is None or self._loading or bool(self.refresh)
+        return self.items is None or self._loading
 
     def on_reload(self):
         self.reload()
@@ -1437,7 +1437,7 @@ class DashScreen(Screen):
         self.reload()
 
     def animating(self):
-        return self.lines is None or bool(self.refresh) or self._busy
+        return self.lines is None or self._busy
 
     def render(self, w, h):
         if self.width != w:
@@ -1912,7 +1912,7 @@ class App:
         self._toast = None
         self.term = None
         self.status_bar = None  # (width) -> (line at the very bottom, codes for the window title)
-        self._title, self._minute = "", 0
+        self._title, self._minute, self._shown = "", 0, []
         self.size = (80, 24)
         self.hits = {}
         self.reload_hooks = []  # things to refresh on ctrl-r (e.g. project list)
@@ -2027,7 +2027,8 @@ class App:
         top = self.stack[-1]
         return top.animating() or bool(self._toast and time.time() < self._toast[1] + 0.2)
 
-    def draw(self):
+    def draw(self, whole=True):
+        """whole: every line, also those that look the same as last time. Something else may have written over them."""
         w, h = self.size
         self.hits = {}
         bar, title = self.status_bar(w) if self.status_bar and w >= 50 and h >= 16 else ("", "")
@@ -2041,16 +2042,18 @@ class App:
         if bar:
             lines.append(bar)
             h += 1
-        out = ["\x1b[?2026h\x1b[H"]
+        out = []
         if title != self._title:  # window title, and the progress on the taskbar icon
             out.append(title)
             self._title = title
-        for i, ln in enumerate(lines):
-            out.append("\x1b[0m" + BG_OFF + FG_OFF + fit(ln, w, pad=False) + "\x1b[0m" + BG_OFF + "\x1b[K")
-            if i < h - 1:
-                out.append("\r\n")
-        out.append("\x1b[?2026l")
-        self.term.write("".join(out))
+        lines = ["\x1b[0m" + BG_OFF + FG_OFF + fit(ln, w, pad=False) + "\x1b[0m" + BG_OFF + "\x1b[K" for ln in lines]
+        if whole or len(lines) != len(self._shown):
+            out.append("\x1b[H" + "\r\n".join(lines))
+        else:
+            out += [f"\x1b[{i}H{ln}" for i, (ln, was) in enumerate(zip(lines, self._shown), 1) if ln != was]
+        self._shown = lines
+        if out:
+            self.term.write("\x1b[?2026h" + "".join(out) + "\x1b[?2026l")
 
     def handle(self, k):
         if isinstance(k, Mouse):
@@ -2094,9 +2097,9 @@ class App:
                 break
             if self.status_bar and int(time.time() // 60) != self._minute:
                 self._minute, self.dirty = int(time.time() // 60), True
-            if self.dirty or self.busy():
-                self.draw()
-                self.dirty = False
+            whole, self.dirty = self.dirty, False
+            if whole or self.busy():
+                self.draw(whole)
             got = keys.read(0.06 if self.busy() else 0.2)
             text = "".join(k for k in got if isinstance(k, str) and len(k) == 1)
             if len(text) > 3 and len(text) == len(got) and re.match(r"['\"]?(/|~|[A-Za-z]:\\|\\\\)", text) and hasattr(self.stack[-1], "dropped"):

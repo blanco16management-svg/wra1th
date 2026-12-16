@@ -87,7 +87,7 @@ def uninstall():
     elif system.WINDOWS:
         starts = [Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WindowsApps" / f"{n}.cmd" for n in NAMES]
         drop = "".join(f' & del /q "{f}"' for f in starts if f.is_file() and "wra1th" in f.read_text(errors="replace"))  # a moment later, because one of them is running this
-        subprocess.Popen(f'cmd /d /c "ping -n 3 127.0.0.1 >nul{drop} & rd /s /q "{HERE.parent}""', cwd=os.environ.get("SystemRoot", "C:\\"), creationflags=0x08000000, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(f'cmd /d /c "ping -n 3 127.0.0.1 >nul{drop} & for /l %i in (1,1,20) do @(if exist "{HERE.parent}" (rd /s /q "{HERE.parent}" 2>nul & ping -n 2 127.0.0.1 >nul))"', cwd=os.environ.get("SystemRoot", "C:\\"), creationflags=0x08000000, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
         for n in NAMES:
             f = Path.home() / ".local" / "bin" / n

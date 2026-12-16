@@ -7,6 +7,7 @@ import socket
 import struct
 import time
 
+import winproc
 from .common import Problem, Result, win_name
 
 EXPLAIN = {
@@ -26,29 +27,20 @@ def table(family):
     size = ctypes.c_ulong(len(buf))
     if ip.GetExtendedTcpTable(buf, ctypes.byref(size), False, family, 5, 0) != 0:
         return
-    n, = struct.unpack_from("<I", buf.raw, 0)
+    data = buf.raw
+    n, = struct.unpack_from("<I", data, 0)
     port = lambda v: socket.ntohs(v & 0xFFFF)
     for i in range(n):
         if family == 2:
-            state, la, lp, ra, rp, pid = struct.unpack_from("<IIIIII", buf.raw, 4 + i * 24)
+            state, la, lp, ra, rp, pid = struct.unpack_from("<IIIIII", data, 4 + i * 24)
             yield pid, str(ipaddress.IPv4Address(struct.pack("<I", la))), port(lp), str(ipaddress.IPv4Address(struct.pack("<I", ra))), port(rp), state
         else:
-            la, _, lp, ra, _, rp, state, pid = struct.unpack_from("<16sII16sIIII", buf.raw, 4 + i * 56)
+            la, _, lp, ra, _, rp, state, pid = struct.unpack_from("<16sII16sIIII", data, 4 + i * 56)
             yield pid, str(ipaddress.IPv6Address(la)), port(lp), str(ipaddress.IPv6Address(ra)), port(rp), state
 
 
 def program(pid):
-    if pid in (0, 4):
-        return "Windows"
-    k = ctypes.WinDLL("kernel32")
-    k.OpenProcess.restype = ctypes.c_void_p
-    h = k.OpenProcess(0x1000, False, pid)
-    if not h:
-        return ""
-    buf, n = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024)
-    good = k.QueryFullProcessImageNameW(ctypes.c_void_p(h), 0, buf, ctypes.byref(n))
-    k.CloseHandle(ctypes.c_void_p(h))
-    return buf.value if good else ""
+    return "Windows" if pid in (0, 4) else winproc.path(pid)
 
 
 def run(paths, progress=None):

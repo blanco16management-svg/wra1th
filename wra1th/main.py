@@ -14,8 +14,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.dont_write_bytecode = True
 if (HERE / ".once").exists():  # a copy that removes itself keeps its own things in its own folder
+    sys.dont_write_bytecode = True  # any other copy keeps what Python made of it, so the next start takes half the time
     os.environ.setdefault("WRA1TH_HOME", str(HERE.parent / "data"))
 
 import cli
